@@ -6,7 +6,25 @@ for good code: readable, simple, SOLID.
 
 Area rules load on their own when you touch matching files (`.claude/rules/`): testing,
 API docs, deployment. Decisions and their reasoning live in `docs/dev/context.md`; the
-checklist in `docs/dev/tasks.md`. Workflows: `/verify`, `/new-service`, `/finish-task`.
+checklist in `docs/dev/tasks.md`.
+
+## How to work
+The superpowers skills are the process; these project choices override their defaults.
+
+| When | Use | Project override |
+|---|---|---|
+| Starting a service or a multi-step task | superpowers:writing-plans, then `/new-service` | `tasks.md` is the spec — brainstorm only an open design choice; work through it without pausing to ask |
+| Writing any behaviour | superpowers:test-driven-development | The bar in `.claude/rules/testing.md` decides which tests exist; every test is still seen red first |
+| A failure, bug or unexpected behaviour | superpowers:systematic-debugging | Pin the bug at the lowest tier that could have seen it |
+| A schema change | `/add-migration` | — |
+| About to say it works | `/verify` (superpowers:verification-before-completion) | A tier that did not run is "not run" |
+| Tests added or a suite finished | the `test-auditor` agent | — |
+| Reviewing a change / acting on review | `/code-review`, superpowers:receiving-code-review | — |
+| Task done | `/finish-task` | Commit and push unasked; replaces finishing-a-development-branch's menu |
+| Editing a skill, rule or this file | superpowers:writing-skills | Skill descriptions say *when*, never the workflow |
+
+Not used here: git worktrees (one branch per service) and subagent-driven development
+(only when the user asks for subagents).
 
 ## Commands
 Always `./mvnw` (`.\mvnw.cmd` on Windows), never a bare `mvn` — the wrapper pins Maven

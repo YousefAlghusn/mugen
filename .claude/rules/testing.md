@@ -46,9 +46,21 @@ Four ways to fail the bar while looking like coverage:
   outcome a caller can observe; verify an interaction only when the interaction *is* the
   behaviour (an event published, a key revoked).
 
-Against them, the **invariant**: state the rule, and derive its subjects from where
+Against them, the **invariant**: state the rule, and derive its *subjects* from where
 production derives them (`ErrorCode.values()`, the handler mappings). One test then holds
-for every endpoint mugen will ever have.
+for every endpoint mugen will ever have. *Expected values* are the opposite: a literal or
+a hand-checked fixture, never computed by the code under test.
+
+## Writing one — superpowers:test-driven-development, under this bar
+- **Name the break first.** Before the body, say which realistic production change makes
+  it fail. If the only answer is "someone edited the source", do not write it.
+- **Watch it fail.** A test never seen red may not test anything. Write it before the
+  code, or break the code on purpose and watch it go red, then restore. The bar decides
+  *which* tests exist — not "every new method has one".
+- **Mutation check before finishing:** wrong branch, missing side effect, default
+  return, missing validation. A realistic mutation no test catches is an unprotected
+  behaviour or a tautological test.
+- A finished suite gets the `test-auditor` agent's review.
 
 - **URL paths stay literal.** `/api/v1/auth/login` is a public contract; a test reading
   it from the controller's constant could never notice the contract changing.

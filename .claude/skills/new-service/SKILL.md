@@ -1,6 +1,6 @@
 ---
 name: new-service
-description: Scaffold a new Mugen microservice module (mugen-post, mugen-feed, mugen-payment, ...) the way mugen-user is built — pom, config, security, error handling, OpenAPI, Flyway, Dockerfile and the three test tiers. Use when starting a service listed in CLAUDE.md that has no module yet.
+description: Use when starting a Mugen service listed in CLAUDE.md that has no module under services/ yet (mugen-post, mugen-feed, mugen-notification, mugen-payment, mugen-video, mugen-transcode, mugen-search).
 argument-hint: "<service name, e.g. mugen-feed>"
 ---
 
@@ -8,6 +8,11 @@ argument-hint: "<service name, e.g. mugen-feed>"
 
 `services/mugen-user` is the reference — copy its shape, not its domain. Read its files
 before writing yours; everything below is what it already does.
+
+Plan the service first with superpowers:writing-plans (its tasks are in `docs/dev/tasks.md`;
+that is the spec, so skip brainstorming unless the task leaves a real design choice open),
+then build each behaviour test-first with superpowers:test-driven-development under the
+bar in `.claude/rules/testing.md`.
 
 ## 1. Module
 - `services/<name>/pom.xml`, parent `mugen-parent`; add `<module>` to the root pom.
@@ -60,4 +65,5 @@ before writing yours; everything below is what it already does.
 `application.yml`; give it the circuit breaker and fallback mugen-user's route has.
 
 ## 6. Close
-Run the `verify` skill, run the service for real through the gateway, then `finish-task`.
+Run the `verify` skill, run the service for real through the gateway, have the
+`test-auditor` agent review the suite, then `finish-task`.
