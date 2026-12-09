@@ -55,18 +55,4 @@ public interface SessionRepository extends JpaRepository<Session, UUID> {
     int revokeAllForUserExcept(@Param("userId") UUID userId,
                                @Param("exceptSessionId") UUID exceptSessionId,
                                @Param("now") Instant now);
-
-    @Modifying(clearAutomatically = true, flushAutomatically = true)
-    @Query("""
-            update Session s
-            set s.revokedAt = :now
-            where s.user.id = :userId
-              and s.revokedAt is null
-            """)
-    int revokeAllForUser(@Param("userId") UUID userId, @Param("now") Instant now);
-
-    /** Housekeeping: expired rows are no longer needed as audit history. */
-    @Modifying
-    @Query("delete from Session s where s.expiresAt < :before")
-    int deleteExpiredBefore(@Param("before") Instant before);
 }

@@ -4,6 +4,7 @@ import com.mugen.auth.config.JwtProperties;
 import com.mugen.auth.entity.User;
 import com.mugen.auth.exception.AuthExceptions;
 import com.mugen.auth.dto.RefreshTokenClaims;
+import com.mugen.shared.auth.TokenClaims;
 import com.mugen.shared.auth.TokenType;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -55,9 +56,9 @@ public class JwtService {
                 .issuedAt(now)
                 .expiresAt(now.plus(jwtProperties.accessTokenTtl()))
                 .subject(user.getId().toString())
-                .claim(TokenType.CLAIM, TokenType.ACCESS)
-                .claim("sessionId", sessionId.toString())
-                .claim("roles", List.copyOf(user.getRoles()))
+                .claim(TokenClaims.TYPE, TokenType.ACCESS)
+                .claim(TokenClaims.SESSION_ID, sessionId.toString())
+                .claim(TokenClaims.ROLES, List.copyOf(user.getRoles()))
                 .build();
 
         return encode(claims);
@@ -75,9 +76,9 @@ public class JwtService {
                 .issuedAt(now)
                 .expiresAt(now.plus(jwtProperties.refreshTokenTtl()))
                 .subject(sessionId.toString())
-                .claim(TokenType.CLAIM, TokenType.REFRESH)
-                .claim("sessionId", sessionId.toString())
-                .claim("version", version)
+                .claim(TokenClaims.TYPE, TokenType.REFRESH)
+                .claim(TokenClaims.SESSION_ID, sessionId.toString())
+                .claim(TokenClaims.VERSION, version)
                 .build();
 
         return encode(claims);
@@ -93,8 +94,8 @@ public class JwtService {
         try {
             Jwt jwt = refreshTokenDecoder.decode(token);
             return new RefreshTokenClaims(
-                    UUID.fromString(jwt.getClaimAsString("sessionId")),
-                    jwt.getClaim("version") instanceof Number version ? version.intValue() : -1);
+                    UUID.fromString(jwt.getClaimAsString(TokenClaims.SESSION_ID)),
+                    jwt.getClaim(TokenClaims.VERSION) instanceof Number version ? version.intValue() : -1);
         } catch (JwtException | IllegalArgumentException ex) {
             // The reason is logged but not returned: telling a caller whether a token
             // was expired, forged or the wrong type helps them probe.

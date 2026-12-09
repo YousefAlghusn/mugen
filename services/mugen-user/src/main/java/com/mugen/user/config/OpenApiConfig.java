@@ -6,7 +6,6 @@ import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.info.License;
-import io.swagger.v3.oas.models.security.SecurityScheme;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.info.BuildProperties;
 import org.springframework.context.annotation.Bean;
@@ -19,11 +18,10 @@ public class OpenApiConfig {
     @Bean
     OpenAPI userOpenApi(AvatarProperties avatarProperties, MinioProperties minioProperties,
                         ObjectProvider<BuildProperties> buildProperties) {
-        BuildProperties build = buildProperties.getIfAvailable();
         return new OpenAPI()
                 .info(new Info()
                         .title("Mugen User API")
-                        .version(build == null ? "dev" : build.getVersion())
+                        .version(MugenApiDocs.version(buildProperties))
                         .description("""
                                 Profiles, follows and avatars.
 
@@ -48,11 +46,8 @@ public class OpenApiConfig {
                                 """.formatted(avatarProperties.uploadUrlTtl().toMinutes(), minioProperties.presignedUrlTtl().toMinutes()))
                         .license(new License().name("Apache-2.0")))
                 .components(new Components()
-                        .addSecuritySchemes(MugenApiDocs.BEARER_SCHEME, new SecurityScheme()
-                                .type(SecurityScheme.Type.HTTP)
-                                .scheme("bearer")
-                                .bearerFormat("JWT")
-                                .description("The access token from mugen-auth. Verified here with its public key; "
+                        .addSecuritySchemes(MugenApiDocs.BEARER_SCHEME, MugenApiDocs.bearerScheme(
+                                "The access token from mugen-auth. Verified here with its public key; "
                                         + "this service never calls back.")));
     }
 }

@@ -1,6 +1,6 @@
 package com.mugen.web.security;
 
-import com.mugen.shared.auth.TokenType;
+import com.mugen.shared.auth.TokenClaims;
 
 import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
@@ -21,7 +21,7 @@ public record TokenTypeValidator(String expectedType) implements OAuth2TokenVali
 
     @Override
     public OAuth2TokenValidatorResult validate(Jwt token) {
-        return expectedType.equals(token.getClaimAsString(TokenType.CLAIM))
+        return expectedType.equals(token.getClaimAsString(TokenClaims.TYPE))
                 ? OAuth2TokenValidatorResult.success()
                 : OAuth2TokenValidatorResult.failure(ERROR);
     }

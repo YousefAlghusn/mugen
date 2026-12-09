@@ -4,6 +4,7 @@ import com.mugen.shared.error.ErrorCode;
 import com.mugen.web.error.ApiErrorSpec;
 import com.mugen.web.error.ApiErrors;
 import com.mugen.web.error.AppException;
+import com.mugen.web.error.Problems;
 import com.mugen.web.error.TokenInvalidException;
 import com.mugen.web.security.PublicEndpoints;
 import io.swagger.v3.oas.models.Operation;
@@ -148,14 +149,14 @@ public class ApiErrorResponsesCustomizer implements GlobalOperationCustomizer {
         body.put("title", spec.status().getReasonPhrase());
         body.put("status", spec.status().value());
         body.put("detail", spec.description());
-        body.put("code", spec.code().name());
-        body.put("traceId", EXAMPLE_TRACE_ID);
+        body.put(Problems.CODE, spec.code().name());
+        body.put(Problems.TRACE_ID, EXAMPLE_TRACE_ID);
 
         // The one code that carries a field the others do not, and the reason a caller
         // reads this response differently from every other failure.
         if (spec.code() == ErrorCode.VALIDATION_FAILED) {
             body.put("detail", "Request validation failed.");
-            body.put("errors", List.of(
+            body.put(Problems.ERRORS, List.of(
                     Map.of("field", "email", "message", "must be a well-formed email address")));
         }
 

@@ -1,10 +1,10 @@
 package com.mugen.web.openapi;
 
-/**
- * Names shared between the OpenAPI document a service builds and the customizers
- * that fill it in. Constants rather than literals so a rename cannot leave the two
- * halves referring to different things.
- */
+import io.swagger.v3.oas.models.security.SecurityScheme;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.info.BuildProperties;
+
+/** What every service's OpenAPI document shares with the customizers that fill it in, and with each other. */
 public final class MugenApiDocs {
 
     /** The scheme behind Swagger UI's "Authorize" button. */
@@ -22,5 +22,27 @@ public final class MugenApiDocs {
     public static final String PROBLEM_MEDIA_TYPE = "application/problem+json";
 
     private MugenApiDocs() {
+    }
+
+    /**
+     * HTTP bearer with a JWT format — what makes Swagger UI's "Authorize" send an
+     * {@code Authorization} header. Register it under {@link #BEARER_SCHEME}, the name
+     * {@code SecurityRequirementCustomizer} attaches to every secured operation.
+     */
+    public static SecurityScheme bearerScheme(String description) {
+        return new SecurityScheme()
+                .type(SecurityScheme.Type.HTTP)
+                .scheme("bearer")
+                .bearerFormat("JWT")
+                .description(description);
+    }
+
+    /**
+     * The artifact's version from the {@code build-info} goal, so no service keeps a
+     * literal that goes stale. {@code dev} when started from an IDE without Maven.
+     */
+    public static String version(ObjectProvider<BuildProperties> buildProperties) {
+        BuildProperties build = buildProperties.getIfAvailable();
+        return build == null ? "dev" : build.getVersion();
     }
 }

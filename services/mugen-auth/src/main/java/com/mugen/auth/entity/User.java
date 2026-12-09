@@ -10,12 +10,12 @@ import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
 import java.time.Instant;
 import java.util.LinkedHashSet;
+import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -24,8 +24,7 @@ import java.util.Set;
  * never by a query.
  * <p>
  * No {@code @Data} or {@code @EqualsAndHashCode} on purpose: identity comes from
- * {@link BaseEntity}, and setters are opt-in per field so immutable state has no way
- * to be changed.
+ * {@link BaseEntity}, and there are no setters: every change is a named method.
  */
 @Entity
 @Table(name = "users")
@@ -44,11 +43,9 @@ public class User extends BaseEntity {
      * null as "password login is not possible for this account" — never as a value
      * to compare against.
      */
-    @Setter
     @Column(name = "password_hash", length = 100)
     private String passwordHash;
 
-    @Setter
     @Column(name = "enabled", nullable = false)
     private boolean enabled = true;
 
@@ -104,7 +101,16 @@ public class User extends BaseEntity {
         return Set.copyOf(roles);
     }
 
-    public void grantRole(String role) {
-        roles.add(role);
+    /** Refuses every future sign-in, by any route; sessions already open are revoked separately. */
+    public void disable() {
+        this.enabled = false;
+    }
+
+    /**
+     * The one form an email is stored and looked up in. Matching is case-insensitive, and
+     * every route that reads or writes an address must agree, or a lookup quietly misses.
+     */
+    public static String canonicalEmail(String email) {
+        return email == null ? null : email.trim().toLowerCase(Locale.ROOT);
     }
 }

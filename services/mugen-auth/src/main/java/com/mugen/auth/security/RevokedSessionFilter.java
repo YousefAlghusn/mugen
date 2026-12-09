@@ -67,7 +67,7 @@ public class RevokedSessionFilter extends OncePerRequestFilter {
         }
 
         if (revocationCache.isRevoked(sessionId)) {
-            log.debug("Refused a revoked session sessionId={}", sessionId);
+            log.warn("Refused a revoked session sessionId={}", sessionId);
             refuse(request, response, new TokenRevokedException());
             return;
         }

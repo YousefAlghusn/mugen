@@ -86,7 +86,7 @@ public class UserControllerV1 {
      * Who follows this user, newest first.
      *
      * @param cursor from the previous page's {@code nextCursor}; omit for the first page
-     * @param limit  page size, at most {@value FollowService#MAX_PAGE_SIZE}
+     * @param limit  page size, at most {@value com.mugen.web.pagination.CursorPages#MAX_SIZE}
      */
     @GetMapping("/{userId}/followers")
     @PublicEndpoint

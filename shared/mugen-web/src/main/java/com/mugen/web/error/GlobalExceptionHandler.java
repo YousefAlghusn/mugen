@@ -57,7 +57,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             log.warn("Request failed errorCode={} status={} path={}",
                     ex.getErrorCode(), ex.getStatus().value(), pathOf(request));
         }
-        return problem(ex.getStatus(), ex.getErrorCode(), ex.getMessage());
+        return Problems.of(ex.getStatus(), ex.getErrorCode(), ex.getMessage(), TraceIdHolder.resolve());
     }
 
     /**
@@ -75,8 +75,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         String traceId = TraceIdHolder.resolve();
         log.error("Unhandled exception traceId={}", traceId, ex);
 
-        return problem(HttpStatus.INTERNAL_SERVER_ERROR, ErrorCode.INTERNAL_ERROR,
-                "An unexpected error occurred. Quote traceId %s when reporting it.".formatted(traceId), traceId);
+        return Problems.unexpected(traceId);
     }
 
     /** Bean-validation failures on {@code @RequestBody}, rendered field by field. */
@@ -89,14 +88,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 .map(fieldError -> new ValidationError(fieldError.getField(), fieldError.getDefaultMessage()))
                 .toList();
 
-        // Field names only — the rejected value is routinely an email or a password.
-        log.warn("Request validation failed fields={}", errors.stream().map(ValidationError::field).toList());
-
-        ProblemDetail body = problem(HttpStatus.BAD_REQUEST, ErrorCode.VALIDATION_FAILED,
-                "Request validation failed.");
-        body.setProperty("errors", errors);
-
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(body);
+        return validationFailed(errors);
     }
 
     /**
@@ -116,12 +108,17 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                                 error.getDefaultMessage())))
                 .toList();
 
-        log.warn("Request validation failed parameters={}", errors.stream().map(ValidationError::field).toList());
+        return validationFailed(errors);
+    }
 
-        ProblemDetail body = problem(HttpStatus.BAD_REQUEST, ErrorCode.VALIDATION_FAILED,
-                "Request validation failed.");
-        body.setProperty("errors", errors);
+    /** Both routes into validation answer, and log, identically. */
+    private static ResponseEntity<Object> validationFailed(List<ValidationError> errors) {
+        // Names only — the rejected value is routinely an email or a password.
+        log.warn("Request validation failed fields={}", errors.stream().map(ValidationError::field).toList());
 
+        ProblemDetail body = Problems.of(HttpStatus.BAD_REQUEST, ErrorCode.VALIDATION_FAILED,
+                "Request validation failed.", TraceIdHolder.resolve());
+        body.setProperty(Problems.ERRORS, errors);
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(body);
     }
 
@@ -165,8 +162,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                                                           HttpStatusCode statusCode,
                                                           WebRequest request) {
         if (body instanceof ProblemDetail problemDetail) {
-            problemDetail.setProperty("traceId", TraceIdHolder.resolve());
-            problemDetail.setProperty("code", ApiErrors.codeFor(statusCode).name());
+            problemDetail.setProperty(Problems.TRACE_ID, TraceIdHolder.resolve());
+            problemDetail.setProperty(Problems.CODE, ApiErrors.codeFor(statusCode).name());
         }
         return super.createResponseEntity(body, headers, statusCode, request);
     }
@@ -176,20 +173,4 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         String description = request.getDescription(false);
         return description.startsWith(URI_PREFIX) ? description.substring(URI_PREFIX.length()) : description;
     }
-
-    private ProblemDetail problem(HttpStatus status, ErrorCode code, String detail) {
-        return problem(status, code, detail, TraceIdHolder.resolve());
-    }
-
-    private ProblemDetail problem(HttpStatus status, ErrorCode code, String detail, String traceId) {
-        ProblemDetail body = ProblemDetail.forStatusAndDetail(status, detail);
-        body.setType(ApiErrors.typeUri(code));
-        body.setTitle(status.getReasonPhrase());
-        body.setProperty("code", code.name());
-        // Always present — the only handle a user can give support to find the log line,
-        // which carries the same id through the correlation field of every line.
-        body.setProperty("traceId", traceId);
-        return body;
-    }
-
 }

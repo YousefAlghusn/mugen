@@ -1,7 +1,7 @@
 package com.mugen.shared.auth;
 
 /**
- * Value of the {@code type} claim, present on every token this service mints.
+ * Values of the {@link TokenClaims#TYPE} claim, present on every token mugen-auth mints.
  * <p>
  * Without it the two token types are indistinguishable to a verifier: both are
  * RS256, signed by the same key, carrying the same issuer. A refresh token could
@@ -11,8 +11,6 @@ package com.mugen.shared.auth;
  * entirely.
  */
 public final class TokenType {
-
-    public static final String CLAIM = "type";
 
     public static final String ACCESS = "access";
     public static final String REFRESH = "refresh";

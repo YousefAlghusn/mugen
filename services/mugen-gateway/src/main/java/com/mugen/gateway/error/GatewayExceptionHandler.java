@@ -4,6 +4,7 @@ import com.mugen.gateway.filter.TraceIdFilter;
 import com.mugen.shared.error.ErrorCode;
 import com.mugen.web.error.ApiErrors;
 import com.mugen.web.error.AppException;
+import com.mugen.web.error.Problems;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.webflux.error.ErrorWebExceptionHandler;
 import org.springframework.core.annotation.Order;
@@ -116,20 +117,17 @@ public class GatewayExceptionHandler implements ErrorWebExceptionHandler {
     /** Anything else is a bug. The message is logged and withheld — it names internals. */
     private static ProblemDetail unexpected(Throwable ex, String traceId, String path) {
         log.error("Unhandled exception traceId={}", traceId, ex);
-        return problem(HttpStatus.INTERNAL_SERVER_ERROR, ErrorCode.INTERNAL_ERROR,
-                "An unexpected error occurred. Quote traceId %s when reporting it.".formatted(traceId), traceId, path);
+        return withInstance(Problems.unexpected(traceId), path);
     }
 
-    /** Same shape, field for field, as mugen-web's servlet handler produces. */
     private static ProblemDetail problem(HttpStatusCode status, ErrorCode code, String detail, String traceId,
                                          String path) {
-        ProblemDetail body = ProblemDetail.forStatusAndDetail(status, detail);
-        body.setType(ApiErrors.typeUri(code));
-        HttpStatus resolved = HttpStatus.resolve(status.value());
-        body.setTitle(resolved != null ? resolved.getReasonPhrase() : null);
+        return withInstance(Problems.of(status, code, detail, traceId), path);
+    }
+
+    /** Servlet MVC fills {@code instance} in by itself; nothing does here. */
+    private static ProblemDetail withInstance(ProblemDetail body, String path) {
         body.setInstance(URI.create(path));
-        body.setProperty("code", code.name());
-        body.setProperty("traceId", traceId);
         return body;
     }
 }

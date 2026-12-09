@@ -1,7 +1,8 @@
 package com.mugen.auth.config;
 
 import com.mugen.shared.auth.TokenType;
-import com.mugen.web.security.TokenTypeValidator;
+import com.mugen.web.security.PemKeys;
+import com.mugen.web.security.TokenValidators;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
@@ -10,11 +11,8 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
 import org.springframework.security.converter.RsaKeyConverters;
-import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
-import org.springframework.security.oauth2.jwt.JwtIssuerValidator;
-import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 
@@ -44,10 +42,8 @@ public class JwtKeyConfig {
     }
 
     @Bean
-    RSAPublicKey jwtVerificationKey(JwtProperties jwtProperties) throws IOException {
-        try (InputStream pem = jwtProperties.publicKey().getInputStream()) {
-            return RsaKeyConverters.x509().convert(pem);
-        }
+    RSAPublicKey jwtVerificationKey(JwtProperties jwtProperties) {
+        return PemKeys.publicKey(jwtProperties.publicKey());
     }
 
     /**
@@ -68,10 +64,6 @@ public class JwtKeyConfig {
     /**
      * Verifies access tokens on this service's protected endpoints. {@code @Primary}
      * because the resource server resolves its decoder by type and there are two.
-     * <p>
-     * Beyond the timestamp check: issuer, or any RS256 token this key verifies would
-     * be accepted; and token type, or a 30-day refresh token would authenticate as a
-     * bearer credential.
      */
     @Bean
     @Primary
@@ -87,10 +79,7 @@ public class JwtKeyConfig {
 
     private static JwtDecoder decoderFor(RSAPublicKey publicKey, JwtProperties jwtProperties, String tokenType) {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withPublicKey(publicKey).build();
-        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
-                new JwtTimestampValidator(),
-                new JwtIssuerValidator(jwtProperties.issuer()),
-                new TokenTypeValidator(tokenType)));
+        decoder.setJwtValidator(TokenValidators.forType(jwtProperties.issuer(), tokenType));
         return decoder;
     }
 }

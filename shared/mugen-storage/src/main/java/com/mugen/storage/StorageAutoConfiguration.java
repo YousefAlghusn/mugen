@@ -29,13 +29,16 @@ public class StorageAutoConfiguration {
         return new ObjectStorage(minioProperties);
     }
 
-    /** Namespaced by application name, so two services caching the same bucket never read each other's entries. */
+    /**
+     * Namespaced by service, so two services caching the same bucket never read each
+     * other's entries — {@code mugen:user:url:}, beside mugen-auth's {@code mugen:auth:*}.
+     */
     @Bean
     @ConditionalOnMissingBean
     @ConditionalOnBean(StringRedisTemplate.class)
     PresignedUrls presignedUrls(ObjectStorage objectStorage, StringRedisTemplate redis,
                                 MinioProperties minioProperties, Environment environment) {
-        String service = environment.getProperty("spring.application.name", "mugen");
-        return new PresignedUrls(objectStorage, redis, minioProperties, service + ":url:");
+        String service = environment.getProperty("spring.application.name", "mugen").replaceFirst("^mugen-", "");
+        return new PresignedUrls(objectStorage, redis, minioProperties, "mugen:" + service + ":url:");
     }
 }

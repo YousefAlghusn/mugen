@@ -18,7 +18,7 @@ import java.time.Instant;
  * this row decides whether that pair is still valid.
  * <p>
  * No setters at all: every state change goes through a named method that carries
- * the rule with it ({@link #rotate()}, {@link #revoke()}, {@link #touch()}). A
+ * the rule with it ({@link #rotate()} and {@link #revoke()}). A
  * generated {@code setTokenVersion} would make it possible to move the version
  * backwards, which would defeat replay detection entirely.
  */
@@ -103,9 +103,5 @@ public class Session extends BaseEntity {
 
     public boolean isActive(Instant now) {
         return revokedAt == null && now.isBefore(expiresAt);
-    }
-
-    public void touch() {
-        lastUsedAt = Instant.now();
     }
 }

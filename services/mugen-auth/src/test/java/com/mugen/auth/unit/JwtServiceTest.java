@@ -6,6 +6,7 @@ import com.mugen.auth.entity.User;
 import com.mugen.auth.exception.AuthExceptions;
 import com.mugen.auth.dto.RefreshTokenClaims;
 import com.mugen.auth.service.JwtService;
+import com.mugen.shared.auth.TokenClaims;
 import com.mugen.shared.auth.TokenType;
 import com.mugen.web.security.TokenTypeValidator;
 import com.nimbusds.jose.jwk.JWKSet;
@@ -192,7 +193,7 @@ class JwtServiceTest {
                 .issuedAt(issued)
                 .expiresAt(issued.plus(Duration.ofMinutes(1)))
                 .subject(UUID.randomUUID().toString())
-                .claim(TokenType.CLAIM, TokenType.REFRESH)
+                .claim(TokenClaims.TYPE, TokenType.REFRESH)
                 .claim("sessionId", UUID.randomUUID().toString())
                 .claim("version", 0)
                 .build();

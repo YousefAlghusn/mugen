@@ -100,12 +100,13 @@ public class SessionService {
      */
     @Transactional
     public int revokeAllExcept(UUID userId, UUID currentSessionId) {
-        List<UUID> doomed = sessions.findActiveByUserId(userId, Instant.now()).stream()
+        Instant now = Instant.now();
+        List<UUID> doomed = sessions.findActiveByUserId(userId, now).stream()
                 .map(Session::getId)
                 .filter(id -> !id.equals(currentSessionId))
                 .toList();
 
-        int revoked = sessions.revokeAllForUserExcept(userId, currentSessionId, Instant.now());
+        int revoked = sessions.revokeAllForUserExcept(userId, currentSessionId, now);
 
         // Redis after the DB update: the gateway must never see a session cached as
         // revoked that the database still considers live.
@@ -121,16 +122,6 @@ public class SessionService {
     @Transactional
     public void revokeById(UUID sessionId) {
         sessions.findById(sessionId).ifPresent(this::revoke);
-    }
-
-    @Transactional
-    public void revokeAllForUser(UUID userId) {
-        List<UUID> doomed = sessions.findActiveByUserId(userId, Instant.now()).stream()
-                .map(Session::getId)
-                .toList();
-
-        sessions.revokeAllForUser(userId, Instant.now());
-        revocationCacheService.revokeAll(doomed);
     }
 
     private void revoke(Session session) {

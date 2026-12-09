@@ -15,7 +15,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Locale;
 
 /** Registration, login and refresh. Holds no token or session logic of its own. */
 @Slf4j
@@ -39,7 +38,7 @@ public class AuthService {
      */
     @Transactional
     public TokenPair register(String username, String email, String rawPassword, RequestContext context) {
-        String normalisedEmail = normalise(email);
+        String normalisedEmail = User.canonicalEmail(email);
 
         if (users.existsByEmail(normalisedEmail)) {
             throw new AuthExceptions.EmailAlreadyRegistered(normalisedEmail);
@@ -68,21 +67,22 @@ public class AuthService {
     /**
      * Verifies credentials and opens a session.
      * <p>
-     * Every failure path throws the same {@link AuthExceptions.InvalidCredentials}.
-     * Distinguishing "no such email" from "wrong password" would let anyone test
-     * whether an address has an account here.
+     * "No such email" and "wrong password" are the same {@link AuthExceptions.InvalidCredentials}:
+     * distinguishing them would let anyone test whether an address has an account here.
      */
     @Transactional
     public TokenPair login(String email, String rawPassword, RequestContext context) {
-        User user = users.findByEmail(normalise(email))
+        User user = users.findByEmail(User.canonicalEmail(email))
                 .orElseThrow(AuthExceptions.InvalidCredentials::new);
 
         // An SSO-only account has no hash to compare against.
         if (!user.hasPassword() || !passwordEncoder.matches(rawPassword, user.getPasswordHash())) {
             throw new AuthExceptions.InvalidCredentials();
         }
+        // Only after the password matched: the caller has proved ownership, so saying
+        // "disabled" discloses nothing an attacker could not already see.
         if (!user.isEnabled()) {
-            throw new AuthExceptions.InvalidCredentials();
+            throw new AuthExceptions.AccountDisabled();
         }
 
         return issueTokens(user, context);
@@ -106,10 +106,7 @@ public class AuthService {
         User user = users.findWithRolesById(session.getUser().getId())
                 .orElseThrow(() -> new AuthExceptions.UserNotFound(session.getUser().getId()));
 
-        return new TokenPair(
-                jwtService.generateAccessToken(user, session.getId()),
-                jwtService.generateRefreshToken(session.getId(), session.getTokenVersion()),
-                jwtProperties.accessTokenTtl());
+        return tokensFor(user, session);
     }
 
     /**
@@ -134,14 +131,14 @@ public class AuthService {
     @Transactional
     public TokenPair issueTokens(User user, RequestContext context) {
         Session session = sessionService.open(user, context.userAgent(), context.ipAddress());
+        return tokensFor(user, session);
+    }
+
+    /** The refresh token carries the session's current version, so it is the only one that will rotate. */
+    private TokenPair tokensFor(User user, Session session) {
         return new TokenPair(
                 jwtService.generateAccessToken(user, session.getId()),
                 jwtService.generateRefreshToken(session.getId(), session.getTokenVersion()),
                 jwtProperties.accessTokenTtl());
-    }
-
-    /** Emails are matched case-insensitively; store one canonical form. */
-    private static String normalise(String email) {
-        return email == null ? null : email.trim().toLowerCase(Locale.ROOT);
     }
 }

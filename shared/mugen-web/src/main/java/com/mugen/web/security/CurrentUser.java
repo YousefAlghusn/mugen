@@ -1,5 +1,6 @@
 package com.mugen.web.security;
 
+import com.mugen.shared.auth.TokenClaims;
 import org.springframework.security.oauth2.jwt.Jwt;
 
 import java.util.List;
@@ -22,11 +23,11 @@ public final class CurrentUser {
     }
 
     public static UUID sessionId(Jwt token) {
-        return UUID.fromString(token.getClaimAsString("sessionId"));
+        return UUID.fromString(token.getClaimAsString(TokenClaims.SESSION_ID));
     }
 
     public static List<String> roles(Jwt token) {
-        List<String> roles = token.getClaimAsStringList("roles");
+        List<String> roles = token.getClaimAsStringList(TokenClaims.ROLES);
         return roles == null ? List.of() : roles;
     }
 }

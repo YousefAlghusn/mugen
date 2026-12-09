@@ -4,6 +4,7 @@ import com.mugen.user.entity.Follow;
 import com.mugen.user.entity.FollowId;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -16,13 +17,22 @@ import java.util.UUID;
 public interface FollowRepository extends JpaRepository<Follow, FollowId> {
 
     /**
+     * The row count is the answer to "was there a follow": two concurrent unfollows both
+     * pass an existence check, but only one DELETE finds the row — the other waits on its
+     * lock and then matches nothing. Deciding on a read first would decrement twice.
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("delete from Follow f where f.id = :id")
+    int deleteFollow(@Param("id") FollowId id);
+
+    /**
      * Who follows {@code followeeId}, newest first, from a keyset cursor.
      * <p>
      * The tuple comparison is written out because JPQL has no row-value syntax: a row
      * is "before" the cursor if it is older, or the same age with a smaller id. Both
      * halves are what the {@code (followee_id, created_at DESC, follower_id DESC)} index
-     * is ordered by, so this is a range scan with no sort. The first page passes the
-     * far future and the max UUID and matches everything.
+     * is ordered by, so this is a range scan with no sort. The first page passes
+     * {@code Cursor.START}, which every row is before.
      */
     @Query("""
             select f from Follow f

@@ -2,9 +2,9 @@ package com.mugen.user.integration;
 
 import com.mugen.outbox.OutboxEventRepository;
 import com.mugen.shared.error.ErrorCode;
+import com.mugen.shared.event.Topics;
 import com.mugen.test.IntegrationTest;
 import com.mugen.test.Responses;
-import com.mugen.user.service.FollowEventPublisher;
 import com.mugen.user.support.Profiles;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,6 +16,10 @@ import org.springframework.test.web.servlet.MvcResult;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -53,7 +57,7 @@ class FollowFlowTest {
                 .andExpect(jsonPath("$.followingCount").value(1));
 
         assertThat(outbox.findAll())
-                .filteredOn(event -> event.getTopic().equals(FollowEventPublisher.USER_FOLLOWED_TOPIC))
+                .filteredOn(event -> event.getTopic().equals(Topics.USER_FOLLOWED))
                 .anySatisfy(event -> {
                     assertThat(event.getMessageKey()).isEqualTo(followee.userId().toString());
                     assertThat(event.getPayloadJson()).contains(follower.userId().toString());
@@ -108,6 +112,44 @@ class FollowFlowTest {
 
         mvc.perform(get("/api/v2/users/{id}", followee.userId()))
                 .andExpect(jsonPath("$.followerCount").value(0));
+    }
+
+    /**
+     * Racing unfollows of one pair remove one follow and decrement once. Deciding on a
+     * read first let every racer pass the check, so the counters went negative.
+     */
+    @Test
+    void concurrentUnfollowsDecrementOnce() throws Exception {
+        Profiles.Person follower = profiles.registered();
+        Profiles.Person followee = profiles.registered();
+        mvc.perform(post("/api/v1/users/{id}/follow", followee.userId()).header(HttpHeaders.AUTHORIZATION, follower.bearer()))
+                .andExpect(status().isNoContent());
+
+        int racers = 8;
+        CountDownLatch start = new CountDownLatch(1);
+        List<Future<Integer>> statuses = new ArrayList<>();
+        try (ExecutorService pool = Executors.newFixedThreadPool(racers)) {
+            for (int i = 0; i < racers; i++) {
+                statuses.add(pool.submit(() -> {
+                    start.await();
+                    return mvc.perform(delete("/api/v1/users/{id}/follow", followee.userId())
+                                    .header(HttpHeaders.AUTHORIZATION, follower.bearer()))
+                            .andReturn().getResponse().getStatus();
+                }));
+            }
+            start.countDown();
+        }
+
+        List<Integer> answered = new ArrayList<>();
+        for (Future<Integer> status : statuses) {
+            answered.add(status.get());
+        }
+        assertThat(answered).containsOnlyOnce(204).filteredOn(code -> code != 204).containsOnly(404);
+
+        mvc.perform(get("/api/v2/users/{id}", followee.userId()))
+                .andExpect(jsonPath("$.followerCount").value(0));
+        mvc.perform(get("/api/v2/users/{id}", follower.userId()))
+                .andExpect(jsonPath("$.followingCount").value(0));
     }
 
     /**

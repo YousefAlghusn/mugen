@@ -14,7 +14,7 @@ public class PresignedUrls {
     private final MinioProperties minioProperties;
     private final String cachePrefix;
 
-    /** @param cachePrefix the service's own Redis namespace, {@code mugen:<service>:url:} */
+    /** @param cachePrefix the service's own Redis namespace, e.g. {@code mugen:user:url:} */
     public PresignedUrls(ObjectStorage storage, StringRedisTemplate redis, MinioProperties minioProperties, String cachePrefix) {
         this.storage = storage;
         this.redis = redis;
@@ -23,7 +23,7 @@ public class PresignedUrls {
     }
 
     public String get(String bucket, String objectKey) {
-        String cacheKey = cachePrefix + bucket + "/" + objectKey;
+        String cacheKey = cacheKey(bucket, objectKey);
         String cached = redis.opsForValue().get(cacheKey);
         if (cached != null) {
             return cached;
@@ -35,6 +35,10 @@ public class PresignedUrls {
 
     /** After the object is replaced or deleted, so the next view signs the new one. */
     public void forget(String bucket, String objectKey) {
-        redis.delete(cachePrefix + bucket + "/" + objectKey);
+        redis.delete(cacheKey(bucket, objectKey));
+    }
+
+    private String cacheKey(String bucket, String objectKey) {
+        return cachePrefix + bucket + "/" + objectKey;
     }
 }

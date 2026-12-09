@@ -1,6 +1,7 @@
 package com.mugen.web.openapi;
 
 import com.mugen.shared.error.ErrorCode;
+import com.mugen.web.error.Problems;
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.media.ArraySchema;
@@ -42,12 +43,12 @@ public class ProblemResponseCustomizer implements GlobalOpenApiCustomizer {
                 .addProperty("status", new IntegerSchema().format("int32"))
                 .addProperty("detail", new StringSchema().description("Human-readable, safe to show a user"))
                 .addProperty("instance", new StringSchema().format("uri").description("The path that failed"))
-                .addProperty("code", codeSchema())
-                .addProperty("traceId", new StringSchema()
+                .addProperty(Problems.CODE, codeSchema())
+                .addProperty(Problems.TRACE_ID, new StringSchema()
                         .description("Quote this when reporting a problem — it is what ties this response "
                                 + "to the server-side log line"))
-                .addProperty("errors", validationErrors())
-                .required(List.of("status", "code", "traceId"));
+                .addProperty(Problems.ERRORS, validationErrors())
+                .required(List.of("status", Problems.CODE, Problems.TRACE_ID));
     }
 
     /** Enumerated from {@link ErrorCode} itself, so a new code documents itself. */

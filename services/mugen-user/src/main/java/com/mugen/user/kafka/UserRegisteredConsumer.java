@@ -1,5 +1,6 @@
 package com.mugen.user.kafka;
 
+import com.mugen.shared.event.Topics;
 import com.mugen.shared.event.UserRegisteredEvent;
 import com.mugen.user.service.UserService;
 import lombok.RequiredArgsConstructor;
@@ -23,12 +24,10 @@ import tools.jackson.databind.json.JsonMapper;
 @RequiredArgsConstructor
 public class UserRegisteredConsumer {
 
-    public static final String TOPIC = "mugen.user.registered";
-
     private final UserService userService;
     private final JsonMapper json;
 
-    @KafkaListener(topics = TOPIC, groupId = "${spring.kafka.consumer.group-id}")
+    @KafkaListener(topics = Topics.USER_REGISTERED, groupId = "${spring.kafka.consumer.group-id}")
     public void onUserRegistered(String payload) {
         UserRegisteredEvent event = json.readValue(payload, UserRegisteredEvent.class);
         handle(event);

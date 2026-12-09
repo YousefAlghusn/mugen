@@ -1,6 +1,5 @@
 package com.mugen.gateway.integration;
 
-import com.mugen.gateway.config.GatewayProperties;
 import com.mugen.gateway.filter.IdentityHeadersFilter;
 import com.mugen.gateway.filter.TraceIdFilter;
 import com.mugen.gateway.support.TestRoutes;
@@ -31,7 +30,6 @@ class JwtVerificationTest {
     @Autowired private WebTestClient client;
     @Autowired private Tokens tokens;
     @Autowired private ReactiveStringRedisTemplate redis;
-    @Autowired private GatewayProperties gatewayProperties;
 
     @Test
     void validTokenIsForwardedWithTheIdentityItProves() {
@@ -161,7 +159,9 @@ class JwtVerificationTest {
     /** Exactly what mugen-auth's RevocationCacheService writes. */
     private void revoke(UUID sessionId) {
         redis.opsForValue()
-                .set(gatewayProperties.revocationKeyPrefix() + sessionId, "1", Duration.ofMinutes(1))
+                // Literal: the key mugen-auth writes is a contract, and a test reading it from
+                // RevocationKeys could never notice it changing.
+                .set("mugen:auth:revoked-session:" + sessionId, "1", Duration.ofMinutes(1))
                 .block();
     }
 }

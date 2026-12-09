@@ -22,6 +22,9 @@ import java.util.UUID;
  */
 public record Cursor(Instant createdAt, UUID id) {
 
+    /** Ahead of every row — later than any timestamp, above any id — so a first page needs no special query. */
+    public static final Cursor START = new Cursor(Instant.parse("9999-12-31T23:59:59Z"), new UUID(-1L, -1L));
+
     private static final String SEPARATOR = "|";
 
     public String encode() {
@@ -48,6 +51,11 @@ public record Cursor(Instant createdAt, UUID id) {
         } catch (IllegalArgumentException | DateTimeParseException ex) {
             throw new InvalidCursor();
         }
+    }
+
+    /** Where the requested page starts: the cursor a client sent, or {@link #START} for the first page. */
+    public static Cursor decodeOrStart(String encoded) {
+        return decode(encoded).orElse(START);
     }
 
     /** 422 rather than 400: the request is well formed, the value in it is not one this service issued. */

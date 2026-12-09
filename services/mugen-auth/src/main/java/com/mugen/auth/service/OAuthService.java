@@ -3,20 +3,14 @@ package com.mugen.auth.service;
 import com.mugen.auth.config.SsoProperties;
 import com.mugen.auth.dto.RequestContext;
 import com.mugen.auth.dto.TokenPair;
-import com.mugen.auth.entity.OAuthLink;
 import com.mugen.auth.entity.OAuthProvider;
-import com.mugen.auth.entity.User;
 import com.mugen.auth.exception.AuthExceptions;
 import com.mugen.auth.oauth.AuthorizationRequestStore;
 import com.mugen.auth.oauth.OAuthClientRegistry;
 import com.mugen.auth.oauth.OAuthUserProfile;
 import com.mugen.auth.oauth.PendingAuthorization;
-import com.mugen.auth.oauth.UsernameSuggestions;
-import com.mugen.auth.repository.OAuthLinkRepository;
-import com.mugen.auth.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.keygen.Base64StringKeyGenerator;
 import org.springframework.security.crypto.keygen.StringKeyGenerator;
 import org.springframework.security.oauth2.client.endpoint.OAuth2AccessTokenResponseClient;
@@ -33,18 +27,12 @@ import org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationResp
 import org.springframework.security.oauth2.core.endpoint.PkceParameterNames;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.util.StringUtils;
 
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Base64;
-import java.util.Locale;
-import java.util.Optional;
-import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * Single sign-on: the OAuth 2.0 authorization code flow, driven explicitly rather
@@ -62,19 +50,13 @@ public class OAuthService {
     private static final StringKeyGenerator STATE_GENERATOR =
             new Base64StringKeyGenerator(Base64.getUrlEncoder().withoutPadding(), 32);
 
-    /** Bounded so a pathologically popular handle cannot spin here. */
-    private static final int USERNAME_ATTEMPTS = 5;
-
     private final OAuthClientRegistry oauthClientRegistry;
     private final AuthorizationRequestStore pendingAuthorizations;
     private final OAuth2AccessTokenResponseClient<OAuth2AuthorizationCodeGrantRequest> tokenClient;
     private final OAuth2UserService<OAuth2UserRequest, OAuth2User> oauth2UserService;
-    private final UserRepository users;
-    private final OAuthLinkRepository oauthLinks;
+    private final SsoAccountService ssoAccountService;
     private final AuthService authService;
-    private final UserEventPublisher userEventPublisher;
     private final SsoProperties ssoProperties;
-    private final TransactionTemplate transactionTemplate;
 
     /**
      * Starts a sign-in: mints {@code state}, a PKCE verifier and a browser nonce,
@@ -140,7 +122,7 @@ public class OAuthService {
      * <p>
      * Deliberately not {@code @Transactional}: two network calls happen here, and
      * holding a connection across a provider's latency is how a pool gets exhausted.
-     * Only {@link #linkOrCreate}, which writes, runs in one — opened explicitly.
+     * Only the account write runs in one, inside {@link SsoAccountService}.
      */
     public TokenPair complete(OAuthProvider provider,
                               PendingAuthorization pending,
@@ -164,94 +146,11 @@ public class OAuthService {
         OAuth2AccessToken accessToken = exchange(registration, pending, code, state, provider);
         OAuthUserProfile profile = loadProfile(registration, accessToken, provider);
 
-        // Through a TransactionTemplate, not a plain call: linkOrCreate is on this
-        // same bean, so calling it directly bypasses the proxy and its @Transactional
-        // never applies — which is how the writes below ran unatomically until the
-        // first real provider sign-in threw on the MANDATORY publisher.
-        SsoUser resolved = transactionTemplate.execute(status -> linkOrCreate(provider, profile));
+        SsoAccountService.SsoUser resolved = ssoAccountService.linkOrCreate(provider, profile);
         log.info("SSO sign-in provider={} userId={} newAccount={}",
                 provider, resolved.user().getId(), resolved.created());
 
         return authService.issueTokens(resolved.user(), context);
-    }
-
-    /**
-     * Maps a provider identity onto a mugen account, creating one if this is a first
-     * sign-in.
-     * <p>
-     * The order of the checks is the security-relevant part: an existing link wins
-     * outright (keyed on the provider's immutable account id, so it survives an email
-     * change); otherwise a <em>verified</em> email is required, because an unverified
-     * one is only a claim and would let anyone squat a stranger's account; and a
-     * verified address matching an existing account links to it, on the same proof a
-     * password reset relies on.
-     * <p>
-     * {@code MANDATORY} states the requirement the user row, the link row and the
-     * outbox event all depend on. {@link #complete} supplies the transaction with a
-     * {@code TransactionTemplate}; the annotation guards any caller reaching it
-     * through the proxy.
-     */
-    @Transactional(propagation = Propagation.MANDATORY)
-    public SsoUser linkOrCreate(OAuthProvider provider, OAuthUserProfile profile) {
-        Optional<OAuthLink> existingLink = oauthLinks.findByProviderAccount(provider, profile.providerUserId());
-        if (existingLink.isPresent()) {
-            User linked = existingLink.get().getUser();
-            requireEnabled(linked);
-            return new SsoUser(linked, false);
-        }
-
-        if (!profile.hasEmail()) {
-            throw new AuthExceptions.SsoEmailUnavailable(provider.name());
-        }
-        if (!profile.emailVerified()) {
-            // WARN, not INFO: this is a refused account takeover attempt as often
-            // as it is a misconfigured provider account.
-            log.warn("Refused SSO for an unverified email address provider={}", provider);
-            throw new AuthExceptions.SsoEmailNotVerified(provider.name());
-        }
-
-        String email = normalise(profile.email());
-        Optional<User> byEmail = users.findByEmail(email);
-
-        User user;
-        boolean created;
-        if (byEmail.isPresent()) {
-            user = byEmail.get();
-            requireEnabled(user);
-
-            // uq_oauth_links_user_provider allows one link per provider per user.
-            // Reached when someone signs in with a second Google account whose
-            // verified email is already on a mugen account linked to a first one.
-            if (oauthLinks.existsByUserIdAndProvider(user.getId(), provider)) {
-                throw new AuthExceptions.SsoProviderAlreadyLinked(provider.name());
-            }
-            created = false;
-        } else {
-            user = users.saveAndFlush(User.fromSso(availableUsername(profile.suggestedUsername()), email));
-            created = true;
-        }
-
-        try {
-            oauthLinks.saveAndFlush(OAuthLink.link(user, provider, profile.providerUserId()));
-        } catch (DataIntegrityViolationException ex) {
-            // Two first-time sign-ins for the same provider account at once, refused by
-            // uq_oauth_links_provider_account. Nothing is recoverable from here: after a
-            // failed flush Hibernate replays the same insert before the next statement,
-            // so even a read throws — this used to re-read the winner and could not have
-            // worked. Rolling back is also the better answer, because it takes the
-            // account this call had just created with it rather than leaving one nobody
-            // can ever sign into. The person retries and finds the winner's link.
-            log.warn("Concurrent first sign-in for one provider account, rolling back provider={}", provider);
-            throw new AuthExceptions.SsoSignInConflict(provider.name());
-        }
-
-        // A first SSO sign-in creates an account exactly as registration does, so it
-        // owes the same event — same transaction, same reasoning.
-        if (created) {
-            userEventPublisher.userRegistered(user);
-        }
-
-        return new SsoUser(user, created);
     }
 
     private OAuth2AccessToken exchange(ClientRegistration registration,
@@ -336,54 +235,11 @@ public class OAuthService {
     }
 
     /**
-     * Finds a free username near the provider's suggestion.
-     * <p>
-     * Suffixes are random, not sequential: {@code kaneki2} would tell the next person
-     * how many accounts already share that handle. The unique index is the guarantee;
-     * a lost race surfaces as the violation {@link #linkOrCreate} already handles.
-     */
-    private String availableUsername(String suggestion) {
-        if (!users.existsByUsername(suggestion)) {
-            return suggestion;
-        }
-
-        for (int attempt = 0; attempt < USERNAME_ATTEMPTS; attempt++) {
-            String candidate = UsernameSuggestions.withSuffix(
-                    suggestion, ThreadLocalRandom.current().nextInt(1_000, 10_000));
-            if (!users.existsByUsername(candidate)) {
-                return candidate;
-            }
-        }
-
-        // Wide enough that a collision here is not worth another round trip.
-        return UsernameSuggestions.withSuffix(suggestion, ThreadLocalRandom.current().nextInt(100_000, 1_000_000));
-    }
-
-    private static void requireEnabled(User user) {
-        if (!user.isEnabled()) {
-            throw new AuthExceptions.AccountDisabled();
-        }
-    }
-
-    /** Same canonical form {@link AuthService} stores, or the match would miss. */
-    private static String normalise(String email) {
-        return email == null ? null : email.trim().toLowerCase(Locale.ROOT);
-    }
-
-    /**
      * @param authorizationUri where to send the browser
      * @param browserNonce     must be set as a {@code SameSite=Lax} cookie on the
      *                         same response, and is what the callback checks the
      *                         flow back against
      */
     public record SsoRedirect(URI authorizationUri, String browserNonce) {
-    }
-
-    /**
-     * @param created whether this sign-in brought a new account into existence —
-     *                the signal {@code mugen.user.registered} will be published on
-     *                (tasks.md 2.8), and the reason this is not just a {@link User}
-     */
-    public record SsoUser(User user, boolean created) {
     }
 }

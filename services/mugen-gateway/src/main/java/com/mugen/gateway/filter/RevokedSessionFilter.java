@@ -1,6 +1,7 @@
 package com.mugen.gateway.filter;
 
-import com.mugen.gateway.config.GatewayProperties;
+import com.mugen.shared.auth.RevocationKeys;
+import com.mugen.shared.auth.TokenClaims;
 import com.mugen.web.error.TokenInvalidException;
 import com.mugen.web.error.TokenRevokedException;
 import lombok.RequiredArgsConstructor;
@@ -33,11 +34,7 @@ import reactor.core.publisher.Mono;
 @RequiredArgsConstructor
 public class RevokedSessionFilter implements WebFilter {
 
-    /** Claim mugen-auth puts the session id under. */
-    private static final String SESSION_ID_CLAIM = "sessionId";
-
     private final ReactiveStringRedisTemplate redis;
-    private final GatewayProperties gatewayProperties;
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
@@ -55,7 +52,7 @@ public class RevokedSessionFilter implements WebFilter {
     }
 
     private Mono<Boolean> isRevoked(JwtAuthenticationToken token) {
-        String sessionId = token.getToken().getClaimAsString(SESSION_ID_CLAIM);
+        String sessionId = token.getToken().getClaimAsString(TokenClaims.SESSION_ID);
         if (sessionId == null) {
             // Every access token mugen-auth mints carries one. A verified token without
             // it is not one of ours to interpret, so it is not one to trust.
@@ -63,7 +60,7 @@ public class RevokedSessionFilter implements WebFilter {
         }
         // No onErrorReturn: a Redis outage fails closed. A 500 is recoverable; a request
         // honoured on a token nobody could check is not.
-        return redis.hasKey(gatewayProperties.revocationKeyPrefix() + sessionId)
+        return redis.hasKey(RevocationKeys.forSession(sessionId))
                 .doOnNext(revoked -> {
                     if (revoked) {
                         log.warn("Refused a revoked session sessionId={}", sessionId);

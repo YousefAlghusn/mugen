@@ -28,12 +28,4 @@ public final class GatewayExceptions {
             super("%s is temporarily unavailable. Try again shortly.".formatted(service));
         }
     }
-
-    @ApiError(code = ErrorCode.RESOURCE_NOT_FOUND, status = HttpStatus.NOT_FOUND,
-            description = "No route serves this path.")
-    public static class RouteNotFound extends AppException {
-        public RouteNotFound() {
-            super("No such endpoint.");
-        }
-    }
 }

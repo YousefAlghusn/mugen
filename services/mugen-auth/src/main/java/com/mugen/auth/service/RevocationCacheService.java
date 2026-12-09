@@ -1,6 +1,7 @@
 package com.mugen.auth.service;
 
 import com.mugen.auth.config.JwtProperties;
+import com.mugen.shared.auth.RevocationKeys;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -22,14 +23,11 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class RevocationCacheService {
 
-    /** Shared with mugen-gateway. Changing it here breaks revocation silently. */
-    private static final String KEY_PREFIX = "mugen:auth:revoked-session:";
-
     private final StringRedisTemplate redis;
     private final JwtProperties jwtProperties;
 
     public void revoke(UUID sessionId) {
-        redis.opsForValue().set(key(sessionId), "1", jwtProperties.revocationCacheTtl());
+        redis.opsForValue().set(RevocationKeys.forSession(sessionId), "1", jwtProperties.revocationCacheTtl());
         log.debug("Marked session revoked sessionId={} ttl={}", sessionId, jwtProperties.revocationCacheTtl());
     }
 
@@ -38,10 +36,6 @@ public class RevocationCacheService {
     }
 
     public boolean isRevoked(UUID sessionId) {
-        return Boolean.TRUE.equals(redis.hasKey(key(sessionId)));
-    }
-
-    private static String key(UUID sessionId) {
-        return KEY_PREFIX + sessionId;
+        return Boolean.TRUE.equals(redis.hasKey(RevocationKeys.forSession(sessionId)));
     }
 }

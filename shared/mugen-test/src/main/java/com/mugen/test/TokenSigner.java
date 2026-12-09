@@ -1,5 +1,6 @@
 package com.mugen.test;
 
+import com.mugen.shared.auth.TokenClaims;
 import com.mugen.shared.auth.TokenType;
 import com.mugen.web.security.VerificationKeyProperties;
 import com.nimbusds.jose.jwk.JWKSet;
@@ -128,10 +129,10 @@ public abstract class TokenSigner {
                     .issuedAt(issuedAt)
                     .expiresAt(issuedAt.plus(ttl))
                     .subject(userId.toString())
-                    .claim(TokenType.CLAIM, type)
-                    .claim("roles", List.of("USER"));
+                    .claim(TokenClaims.TYPE, type)
+                    .claim(TokenClaims.ROLES, List.of("USER"));
             if (withSession) {
-                claims.claim("sessionId", sessionId.toString());
+                claims.claim(TokenClaims.SESSION_ID, sessionId.toString());
             }
             return encoder(signedWith).encode(JwtEncoderParameters.from(
                     JwsHeader.with(SignatureAlgorithm.RS256).build(), claims.build())).getTokenValue();

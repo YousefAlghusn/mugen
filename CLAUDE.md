@@ -234,6 +234,8 @@ holds for every endpoint mugen will ever have, including the ones nobody has wri
 - Cursor pagination everywhere — never OFFSET
 - Presigned URLs for all MinIO file serving — never stream files through services
 - All schemas managed by Flyway migrations
+- A name two services must agree on is defined once in mugen-shared — `Topics`,
+  `TokenClaims`, `RevocationKeys` — never retyped as a local constant or property
 
 ## Auth / Token design
 - Access token: RS256 JWT, 15 min, claims: {userId, sessionId, roles}

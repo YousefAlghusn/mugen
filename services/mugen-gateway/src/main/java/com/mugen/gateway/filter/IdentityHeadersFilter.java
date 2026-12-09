@@ -1,5 +1,6 @@
 package com.mugen.gateway.filter;
 
+import com.mugen.shared.auth.TokenClaims;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
@@ -35,7 +36,6 @@ public class IdentityHeadersFilter implements GlobalFilter, Ordered {
     public static final String USER_ID_ATTRIBUTE = IdentityHeadersFilter.class.getName() + ".userId";
 
     private static final String IDENTITY_HEADER_PREFIX = "x-user-";
-    private static final String SESSION_ID_CLAIM = "sessionId";
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
@@ -43,7 +43,7 @@ public class IdentityHeadersFilter implements GlobalFilter, Ordered {
                 .filter(JwtAuthenticationToken.class::isInstance)
                 .cast(JwtAuthenticationToken.class)
                 .map(token -> identified(exchange, token))
-                .defaultIfEmpty(anonymous(exchange))
+                .switchIfEmpty(Mono.fromSupplier(() -> anonymous(exchange)))
                 .flatMap(chain::filter);
     }
 
@@ -54,7 +54,7 @@ public class IdentityHeadersFilter implements GlobalFilter, Ordered {
                 .headers(headers -> {
                     stripIdentityHeaders(headers);
                     headers.set(USER_ID_HEADER, userId);
-                    headers.set(SESSION_ID_HEADER, token.getToken().getClaimAsString(SESSION_ID_CLAIM));
+                    headers.set(SESSION_ID_HEADER, token.getToken().getClaimAsString(TokenClaims.SESSION_ID));
                 })
                 .build();
         return exchange.mutate().request(request).build();

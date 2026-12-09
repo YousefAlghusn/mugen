@@ -4,6 +4,37 @@ Companion to tasks.md, which is the checklist. This file holds only what the cod
 and git history do NOT already say: live status, decisions and their reasoning,
 and traps worth not rediscovering.
 
+## Status (2026-12-09) — whole-project review, before Phase 5
+**Every contract crossing a service boundary now has one definition.** `./mvnw verify`
+green across nine modules (287 tests), integration tier included.
+
+- **Contracts moved to mugen-shared**, each typed once: `TokenClaims` (claim names),
+  `Topics` (values must match `config/kafka/init-topics.sh`), `RevocationKeys` (the
+  Redis key auth writes and the gateway reads — the gateway's
+  `revocation-key-prefix` property is gone; a key that two services must agree on is
+  not configuration). `JwtClaims`, `ApiResponse` and `ApiError` deleted: unused, and
+  the last two were a second error shape contradicting RFC 9457.
+- **mugen-web owns the building blocks**: `Problems` (the document and its extension
+  members, shared by the servlet handler and the gateway's reactive one),
+  `TokenValidators.forType` (the three checks, once instead of three times), `PemKeys`,
+  and `CursorPages` (size clamp, fetch-one-extra, next cursor) with `Cursor.START`.
+- **SSO linking is its own bean, `SsoAccountService`.** Supersedes the
+  `TransactionTemplate` fix below: Spring's own answer to self-invocation is to move
+  the transactional method to another bean, and that also takes three dependencies
+  off `OAuthService`.
+- **Login throws `AccountDisabled` only after the password matched.** It was
+  documented and never thrown; before a match it must stay `InvalidCredentials`, or a
+  wrong password tells anyone which accounts are disabled.
+- **Unfollow is race-safe.** Two concurrent unfollows both read the row and both
+  decremented. Now a bulk `DELETE` whose row count decides: under READ COMMITTED the
+  blocked one sees 0 rows once the first commits, and gets the 404. Pinned by
+  `FollowFlowTest.concurrentUnfollowsDecrementOnce`, eight threads.
+- Smaller: presigned-URL cache keys are `mugen:<service>:url:`; the gateway's anonymous
+  fallback is lazy; `SsoController` no longer logs an exception message.
+
+Left open: mugen-post (uncommitted) still declares its own topic constants — switch
+them to `Topics` when it lands.
+
 ## Status (2026-09-20, evening) — Phase 4, mugen-user, done
 **The first plain resource server, on Postgres, and the shared pieces it forced out.**
 `./mvnw verify` green across eight modules: mugen-outbox 23 + 15, auth 80 + 53, gateway
@@ -646,7 +677,7 @@ write the outbox exists to remove, reintroduced by an annotation that looked rig
 This also widens the orphan-row gap recorded under "Open gaps": it was filed as a
 race needing two simultaneous sign-ins, but any failure between the two saves does it.
 
-**Fix:** `complete` opens the transaction with a `TransactionTemplate` at the call
+**Fix (superseded 2026-12-09 by `SsoAccountService`, see the top):** `complete` opens the transaction with a `TransactionTemplate` at the call
 site, which needs no proxy and keeps the network calls outside it. `linkOrCreate`
 moved to `MANDATORY`, the same rail the publisher already had. Note what that
 annotation does and does not do — on the self-call path it is still not evaluated, so

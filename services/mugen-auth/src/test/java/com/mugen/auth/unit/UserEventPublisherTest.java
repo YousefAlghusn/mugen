@@ -4,6 +4,7 @@ import com.mugen.auth.entity.User;
 import com.mugen.auth.service.UserEventPublisher;
 import com.mugen.outbox.Outbox;
 import com.mugen.shared.event.DomainEvent;
+import com.mugen.shared.event.Topics;
 import com.mugen.shared.event.UserRegisteredEvent;
 import com.mugen.test.UnitTest;
 import org.junit.jupiter.api.DisplayName;
@@ -35,7 +36,7 @@ class UserEventPublisherTest {
 
     private UserRegisteredEvent recorded(User user) {
         ArgumentCaptor<DomainEvent> captor = ArgumentCaptor.forClass(DomainEvent.class);
-        verify(outbox).record(eq(UserEventPublisher.USER_REGISTERED_TOPIC), eq(user.getId().toString()), captor.capture());
+        verify(outbox).record(eq(Topics.USER_REGISTERED), eq(user.getId().toString()), captor.capture());
         return (UserRegisteredEvent) captor.getValue();
     }
 

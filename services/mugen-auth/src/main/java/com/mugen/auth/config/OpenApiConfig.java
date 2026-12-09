@@ -35,18 +35,11 @@ public class OpenApiConfig {
         return new OpenAPI()
                 .info(new Info()
                         .title("Mugen Auth API")
-                        .version(version(buildProperties))
+                        .version(MugenApiDocs.version(buildProperties))
                         .description(description(refreshCookieProperties, jwtProperties))
                         .license(new License().name("Apache-2.0")))
                 .components(new Components()
-                        // HTTP bearer with a JWT format is what makes the UI's "Authorize"
-                        // send an Authorization header; the name is mugen-web's because
-                        // SecurityRequirementCustomizer attaches it to every secured operation.
-                        .addSecuritySchemes(MugenApiDocs.BEARER_SCHEME, new SecurityScheme()
-                                .type(SecurityScheme.Type.HTTP)
-                                .scheme("bearer")
-                                .bearerFormat("JWT")
-                                .description("""
+                        .addSecuritySchemes(MugenApiDocs.BEARER_SCHEME, MugenApiDocs.bearerScheme("""
                                         The access token from `/register`, `/login` or `/refresh`. \
                                         RS256, signed by this service; every other service verifies \
                                         it with `public.pem` and never calls back here."""))
@@ -57,16 +50,6 @@ public class OpenApiConfig {
                                 .description("""
                                         Set by this service, sent back by the browser. `HttpOnly`, \
                                         so it cannot be supplied from Swagger UI.""")));
-    }
-
-    /**
-     * The artifact's own version, written by the {@code build-info} goal. Absent only
-     * when the application is started without Maven having run, which is a developer's
-     * IDE and not somewhere the published version means anything.
-     */
-    private static String version(ObjectProvider<BuildProperties> buildProperties) {
-        BuildProperties build = buildProperties.getIfAvailable();
-        return build == null ? "dev" : build.getVersion();
     }
 
     /**

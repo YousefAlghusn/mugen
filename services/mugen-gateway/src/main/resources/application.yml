@@ -195,9 +195,6 @@ eureka:
 
 mugen:
   gateway:
-    # Must match RevocationCacheService.KEY_PREFIX in mugen-auth. Two services, one
-    # key — this is the whole revocation channel.
-    revocation-key-prefix: "mugen:auth:revoked-session:"
     circuit-breaker:
       # Longer than any healthy call, shorter than a client will wait. A login is the
       # slowest thing behind this gateway and takes well under a second.

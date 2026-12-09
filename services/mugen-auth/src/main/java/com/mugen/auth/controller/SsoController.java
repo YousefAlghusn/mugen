@@ -167,8 +167,8 @@ public class SsoController {
             // person's sign-in — an unverified email, a provider already linked. They
             // are told on their own site, in their own application's language; the
             // machine-readable code is enough for it to say something useful.
-            log.warn("SSO did not complete provider={} errorCode={}: {}",
-                    resolved, ex.getErrorCode(), ex.getMessage());
+            // The code, not the message: messages are built from the caller's input.
+            log.warn("SSO did not complete provider={} errorCode={}", resolved, ex.getErrorCode());
             return redirectBack(pending.redirectUri(), ex.getErrorCode().name());
         }
     }
