@@ -43,3 +43,7 @@ http-client.private.env.json
 
 # --- Docker volumes / local data ---
 docker-data/
+
+# --- Claude Code: personal, per-machine ---
+CLAUDE.local.md
+.claude/settings.local.json
