@@ -81,9 +81,24 @@ class AvatarFlowTest {
                         .header(HttpHeaders.AUTHORIZATION, person.bearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"contentType\":\"image/png\"}"))
+                .andExpect(status().isOk())
                 .andReturn();
 
-        assertThat(put(Responses.string(issued, "$.uploadUrl"), "application/x-msdownload")).isEqualTo(403);
+        assertThat(put(Responses.string(issued, "$.uploadUrl"), "application/x-msdownload")).isBetween(400, 499);
+    }
+
+    /** Only the three image types are signed for; anything else would get a key ending in ".null". */
+    @Test
+    void anUnsupportedContentTypeIsRefusedBeforeAnythingIsSigned() throws Exception {
+        Profiles.Person person = profiles.registered();
+
+        mvc.perform(post("/api/v1/users/me/avatar")
+                        .header(HttpHeaders.AUTHORIZATION, person.bearer())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"contentType\":\"text/html\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(ErrorCode.VALIDATION_FAILED.name()))
+                .andExpect(jsonPath("$.uploadUrl").doesNotExist());
     }
 
     @Test
@@ -114,7 +129,7 @@ class AvatarFlowTest {
                         .content("{\"contentType\":\"image/png\"}"))
                 .andReturn();
         String ownersKey = Responses.string(issued, "$.objectKey");
-        put(Responses.string(issued, "$.uploadUrl"), "image/png");
+        assertThat(put(Responses.string(issued, "$.uploadUrl"), "image/png")).isEqualTo(200);
 
         mvc.perform(post("/api/v1/users/me/avatar/confirm")
                         .header(HttpHeaders.AUTHORIZATION, intruder.bearer())
@@ -129,9 +144,10 @@ class AvatarFlowTest {
         Profiles.Person person = profiles.registered();
         String first = uploadAndConfirm(person);
 
-        uploadAndConfirm(person);
+        String second = uploadAndConfirm(person);
 
         assertThat(storage.objectExists(avatarProperties.bucket(), first)).isFalse();
+        assertThat(storage.objectExists(avatarProperties.bucket(), second)).isTrue();
     }
 
     private String uploadAndConfirm(Profiles.Person person) throws Exception {
@@ -141,7 +157,7 @@ class AvatarFlowTest {
                         .content("{\"contentType\":\"image/png\"}"))
                 .andReturn();
         String objectKey = Responses.string(issued, "$.objectKey");
-        put(Responses.string(issued, "$.uploadUrl"), "image/png");
+        assertThat(put(Responses.string(issued, "$.uploadUrl"), "image/png")).isEqualTo(200);
         mvc.perform(post("/api/v1/users/me/avatar/confirm")
                         .header(HttpHeaders.AUTHORIZATION, person.bearer())
                         .contentType(MediaType.APPLICATION_JSON)

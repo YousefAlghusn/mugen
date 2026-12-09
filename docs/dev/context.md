@@ -4,6 +4,30 @@ Companion to tasks.md, which is the checklist. This file holds only what the cod
 and git history do NOT already say: live status, decisions and their reasoning,
 and traps worth not rediscovering.
 
+## Status (2026-12-10) — mugen-user audit, and an anonymous hole the invariant found
+**`PublicEndpointMatcher` opened `GET /api/v1/users/me` to anonymous callers.** It matched
+the request against the *public* handlers' patterns only, and the public `/{userId}`
+matches the literal `/me`. MVC dispatches to the most specific pattern, so the handler
+that needs a token ran without one: a 500 (null `Jwt`) where a 401 belonged. Any service
+with a public template next to a secured literal had the same hole. The matcher now holds
+every mapping with its public flag and lets the most specific match decide
+(`PathPattern.SPECIFICITY_COMPARATOR`, MVC's own rule), still by path and verb only.
+Pinned in `PublicEndpointMatcherTest.theMostSpecificMappingDecides`.
+
+**Found by the invariant, not by a person.** The endpoint-security check that only
+mugen-auth had moved to mugen-test as `EndpointSecurity`: derive every operation from the
+handler mappings, call each one anonymously, and compare the document's `bearerAuth` with
+`@PublicEndpoint`. mugen-user went red on the first run. Every resource server should call it.
+
+**mugen-user test audit applied.** Outbox assertions scoped to their own pair and counted
+exactly; setup calls status-checked; new tests for a follow of a missing user (404), a
+concurrent duplicate follow (one 204, the rest 409), both lists walked to the end, a
+same-instant page boundary (forced with SQL, since back-to-back requests almost never share
+a microsecond), unsupported avatar types, and profile normalisation. Each was seen red
+against a mutant. The follow race catches a check-then-insert mutant in about 17 of 20
+runs; a race test is probabilistic, and the cold first run is the one that misses.
+Installed plugins (project scope): pr-review-toolkit, security-guidance, context7.
+
 ## Status (2026-12-09, later) — Claude setup, and a test-suite pass
 **The Claude setup follows Anthropic's own guidance now.** CLAUDE.md was 320 lines loaded
 into every session; the docs say under 200, and that rules for one area belong in

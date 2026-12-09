@@ -1,14 +1,19 @@
 package com.mugen.user.integration;
 
 import com.mugen.shared.error.ErrorCode;
+import com.mugen.test.EndpointSecurity;
 import com.mugen.test.IntegrationTest;
 import com.mugen.user.support.Profiles;
 import com.mugen.user.support.Tokens;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.context.WebApplicationContext;
+
+import java.util.List;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -27,6 +32,21 @@ class ResourceServerTest {
     @Autowired private MockMvc mvc;
     @Autowired private Profiles profiles;
     @Autowired private Tokens tokens;
+    @Autowired private WebApplicationContext context;
+
+    /** springdoc's own filter, so the invariant covers exactly what the document does. */
+    @Value("${springdoc.paths-to-match}") private List<String> pathsToMatch;
+
+    /** Derived from the handlers, so the next endpoint is covered the day it is written. */
+    @Test
+    void theChainOpensExactlyThePublicEndpoints() throws Exception {
+        EndpointSecurity.assertChainOpensExactlyThePublicEndpoints(mvc, EndpointSecurity.operations(context, pathsToMatch));
+    }
+
+    @Test
+    void theDocumentAsksForATokenExactlyWhereTheChainDoes() throws Exception {
+        EndpointSecurity.assertDocumentAgreesWithTheChain(mvc, EndpointSecurity.operations(context, pathsToMatch));
+    }
 
     @Test
     void aPublicReadNeedsNoToken() throws Exception {

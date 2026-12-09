@@ -4,27 +4,22 @@ import com.github.therapi.runtimejavadoc.RuntimeJavadoc;
 import com.mugen.auth.config.AuthApiDocs;
 import com.mugen.auth.config.RefreshCookieProperties;
 import com.mugen.shared.error.ErrorCode;
+import com.mugen.test.EndpointSecurity;
 import com.mugen.test.IntegrationTest;
 import com.mugen.web.error.ApiErrorSpec;
 import com.mugen.web.error.ApiErrors;
 import com.mugen.web.error.AppException;
 import com.mugen.web.openapi.MugenApiDocs;
 import com.mugen.web.openapi.Throws;
-import com.mugen.web.security.PublicEndpoints;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.annotation.AnnotatedElementUtils;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.MvcResult;
-import org.springframework.util.AntPathMatcher;
 import org.springframework.web.context.WebApplicationContext;
 import org.springframework.web.method.HandlerMethod;
-import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -32,14 +27,11 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -157,59 +149,17 @@ class OpenApiTest {
         assertThat(scheme.get("name").asString()).isEqualTo(refreshCookieProperties.name());
     }
 
-    /**
-     * The invariant, rather than a list of paths: an operation advertises
-     * {@code bearerAuth} exactly when its handler is not {@code @PublicEndpoint}.
-     * <p>
-     * Stated this way it also covers endpoints that do not exist yet, which a hand
-     * written list cannot. Obtaining a token must never itself require one, and that
-     * failure is silent — the endpoints keep working and only the docs lie.
-     */
+    /** Obtaining a token must never itself require one; when the docs say so, nothing else notices. */
     @Test
     @DisplayName("an operation needs a token in the document exactly when its handler does")
     void documentAgreesWithTheFilterChain() throws Exception {
-        Map<String, JsonNode> documented = documentedOperations();
-
-        handlerOperations().forEach((id, handler) -> {
-            boolean declaresBearer = documented.get(id).path("security").toString()
-                    .contains(MugenApiDocs.BEARER_SCHEME);
-
-            assertThat(declaresBearer)
-                    .as("%s is%s @PublicEndpoint", id, PublicEndpoints.isPublic(handler) ? "" : " not")
-                    .isEqualTo(!PublicEndpoints.isPublic(handler));
-        });
+        EndpointSecurity.assertDocumentAgreesWithTheChain(mockMvc, handlerOperations());
     }
 
-    /**
-     * The half the document cannot check itself: that the filter chain permits and
-     * refuses the same endpoints. Derived from the annotation scan, so it covers whatever
-     * is added next — a hand-written list only ever pins what already works.
-     * <p>
-     * A public endpoint may perfectly well answer 401 itself ({@code /refresh} does, with
-     * no cookie), so the status cannot tell "refused by the chain" from "answered by the
-     * handler". The {@code WWW-Authenticate} challenge can: only the entry point sets it.
-     */
     @Test
     @DisplayName("the derived matchers permit exactly the @PublicEndpoint handlers")
     void publicEndpointsAreReachableAndTheRestAreNot() throws Exception {
-        for (Map.Entry<String, HandlerMethod> entry : handlerOperations().entrySet()) {
-            String[] id = entry.getKey().split(" ");
-            MvcResult result = mockMvc.perform(
-                            request(HttpMethod.valueOf(id[1].toUpperCase(Locale.ROOT)), concreteUri(id[0])))
-                    .andReturn();
-            String challenge = result.getResponse().getHeader(HttpHeaders.WWW_AUTHENTICATE);
-
-            if (PublicEndpoints.isPublic(entry.getValue())) {
-                assertThat(challenge)
-                        .as("%s is @PublicEndpoint and must reach its handler", entry.getKey())
-                        .isNull();
-            } else {
-                assertThat(result.getResponse().getStatus())
-                        .as("%s is not @PublicEndpoint and must be refused", entry.getKey())
-                        .isEqualTo(401);
-                assertThat(challenge).isNotNull();
-            }
-        }
+        EndpointSecurity.assertChainOpensExactlyThePublicEndpoints(mockMvc, handlerOperations());
     }
 
     /**
@@ -372,34 +322,9 @@ class OpenApiTest {
         return operations;
     }
 
-    /**
-     * The same key, for every handler the document is supposed to cover.
-     * <p>
-     * Across <em>all</em> handler mappings, not one: actuator contributes a second
-     * {@code RequestMappingHandlerMapping}, so asking for the bean by type throws.
-     * {@link com.mugen.web.security.PublicEndpointMatcher} iterates them for the same
-     * reason.
-     */
+    /** The same key, for every handler the document is supposed to cover. */
     private Map<String, HandlerMethod> handlerOperations() {
-        Map<String, HandlerMethod> operations = new LinkedHashMap<>();
-        AntPathMatcher matcher = new AntPathMatcher();
-
-        context.getBeansOfType(RequestMappingHandlerMapping.class).values().forEach(handlerMapping ->
-                handlerMapping.getHandlerMethods().forEach((mapping, handler) -> {
-                    if (mapping.getPathPatternsCondition() == null) {
-                        return;
-                    }
-                    mapping.getPathPatternsCondition().getPatterns().forEach(pattern -> {
-                        String path = pattern.getPatternString();
-                        if (pathsToMatch.stream().noneMatch(filter -> matcher.match(filter, path))) {
-                            return;
-                        }
-                        mapping.getMethodsCondition().getMethods().forEach(method ->
-                                operations.put(path + " " + method.name().toLowerCase(Locale.ROOT), handler));
-                    });
-                }));
-
-        return operations;
+        return EndpointSecurity.operations(context, pathsToMatch);
     }
 
     /** Method and controller both contribute, exactly as the customizer reads them. */
@@ -416,11 +341,6 @@ class OpenApiTest {
             thrown.addAll(Arrays.asList(onMethod.value()));
         }
         return thrown;
-    }
-
-    /** A path template made into something a request can be sent to; the value is never read. */
-    private static String concreteUri(String pathPattern) {
-        return pathPattern.replaceAll("\\{[^}]+}", UUID.randomUUID().toString());
     }
 
     private static List<Map.Entry<String, JsonNode>> properties(JsonNode node) {
