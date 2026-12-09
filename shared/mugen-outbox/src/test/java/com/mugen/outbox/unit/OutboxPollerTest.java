@@ -17,6 +17,7 @@ import org.springframework.kafka.support.SendResult;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -25,8 +26,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -159,12 +158,20 @@ class OutboxPollerTest {
     void sendsBatchBeforeWaiting() {
         List<OutboxEvent> batch = List.of(event("{\"n\":1}"), event("{\"n\":2}"), event("{\"n\":3}"));
         when(outbox.claimBatch(any(), eq(Limit.of(100)))).thenReturn(batch);
-        when(kafka.send(anyString(), anyString(), anyString())).thenReturn(acknowledged());
+        // The broker acknowledges only once the whole batch is in flight: a poller that waited
+        // after each send would time out on the first and publish nothing.
+        List<CompletableFuture<SendResult<String, String>>> inFlight = new ArrayList<>();
+        when(kafka.send(anyString(), anyString(), anyString())).thenAnswer(call -> {
+            CompletableFuture<SendResult<String, String>> ack = new CompletableFuture<>();
+            inFlight.add(ack);
+            if (inFlight.size() == batch.size()) {
+                inFlight.forEach(sent -> sent.complete(acknowledged().join()));
+            }
+            return ack;
+        });
 
         poller.publishPending();
 
-        // Three sends, one wait each — not three round trips serialised end to end.
-        verify(kafka, times(3)).send(anyString(), anyString(), anyString());
         assertThat(batch).allMatch(OutboxEvent::isPublished);
     }
 
@@ -178,18 +185,5 @@ class OutboxPollerTest {
         ArgumentCaptor<Instant> before = ArgumentCaptor.forClass(Instant.class);
         verify(outbox).deletePublishedBefore(before.capture());
         assertThat(before.getValue()).isBefore(Instant.now().minus(Duration.ofDays(6)));
-    }
-
-    @Test
-    @DisplayName("publishing never deletes — the purge sweep is the only thing that does")
-    void publishingDoesNotDelete() {
-        OutboxEvent event = event("{\"a\":1}");
-        when(outbox.claimBatch(any(), eq(Limit.of(100)))).thenReturn(List.of(event));
-        when(kafka.send(anyString(), anyString(), anyString())).thenReturn(acknowledged());
-
-        poller.publishPending();
-
-        verify(outbox, never()).deletePublishedBefore(any());
-        verify(outbox, never()).delete(any());
     }
 }

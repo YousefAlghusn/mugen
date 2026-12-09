@@ -7,6 +7,7 @@ import com.mugen.auth.service.AuthService;
 import com.mugen.auth.service.UserEventPublisher;
 import com.mugen.outbox.OutboxEvent;
 import com.mugen.outbox.OutboxEventRepository;
+import com.mugen.shared.event.Topics;
 import com.mugen.shared.event.UserRegisteredEvent;
 import com.mugen.test.IntegrationTest;
 import jakarta.persistence.EntityManager;
@@ -55,14 +56,6 @@ class OutboxTest {
     }
 
     @Test
-    @DisplayName("V4 applies and Hibernate validates outbox_events against the shared entity")
-    void schemaMatchesEntity() {
-        // Reaching here means Flyway ran V4 and ddl-auto=validate agreed. Both are
-        // startup-time guarantees, which is exactly why this assertion is trivial.
-        assertThat(outbox.count()).isZero();
-    }
-
-    @Test
     @DisplayName("the ISJSON constraint refuses a payload that is not JSON")
     void rejectsNonJsonPayload() {
         assertThatThrownBy(() -> outbox.saveAndFlush(event("this is not json")))
@@ -106,6 +99,7 @@ class OutboxTest {
         List<OutboxEvent> queued = outbox.findAll();
 
         assertThat(queued).hasSize(1);
+        assertThat(queued.getFirst().getTopic()).isEqualTo(Topics.USER_REGISTERED);
         UserRegisteredEvent published =
                 json.readValue(queued.getFirst().getPayloadJson(), UserRegisteredEvent.class);
         assertThat(published.userId()).isEqualTo(created.getId());

@@ -35,7 +35,7 @@ class RateLimitTest {
     @Test
     void aCallerGetsExactlyTheBurstThenIsRefused() {
         String bearer = "Bearer " + tokens.accessToken().value();
-        long burst = burstCapacityOf("limited");
+        long burst = requestsAllowedBy("limited");
 
         for (int request = 1; request <= burst; request++) {
             client.get().uri(LIMITED).header(HttpHeaders.AUTHORIZATION, bearer)
@@ -57,7 +57,7 @@ class RateLimitTest {
     void oneCallersExhaustedBucketDoesNotRefuseAnother() {
         String exhausted = "Bearer " + tokens.accessToken().value();
         String other = "Bearer " + tokens.accessToken().value();
-        long burst = burstCapacityOf("limited");
+        long burst = requestsAllowedBy("limited");
 
         for (int request = 0; request <= burst; request++) {
             client.get().uri(LIMITED).header(HttpHeaders.AUTHORIZATION, exhausted).exchange();
@@ -81,7 +81,8 @@ class RateLimitTest {
         assertThat(decision.isAllowed()).isTrue();
     }
 
-    private long burstCapacityOf(String routeId) {
-        return redisRateLimiter.getConfig().get(routeId).getBurstCapacity();
+    private long requestsAllowedBy(String routeId) {
+        RedisRateLimiter.Config config = redisRateLimiter.getConfig().get(routeId);
+        return config.getBurstCapacity() / config.getRequestedTokens();
     }
 }

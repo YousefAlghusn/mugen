@@ -16,12 +16,6 @@ class TraceIdHolderTest {
     }
 
     @Test
-    @DisplayName("get() returns null when no span is in scope")
-    void getReturnsNullWhenUnset() {
-        assertThat(TraceIdHolder.get()).isNull();
-    }
-
-    @Test
     @DisplayName("resolve() reports the id the tracer already set")
     void resolveDefersToExistingId() {
         // Simulates Micrometer Tracing having populated the MDC from a
@@ -52,14 +46,5 @@ class TraceIdHolderTest {
         TraceIdHolder.resolve();
 
         assertThat(MDC.get(TraceIdHolder.TRACE_ID_KEY)).isNull();
-    }
-
-    @Test
-    @DisplayName("clear() removes the id so a pooled thread cannot leak it")
-    void clearRemovesId() {
-        TraceIdHolder.set("4bf92f3577b34da6a3ce929d0e0e4736");
-        TraceIdHolder.clear();
-
-        assertThat(TraceIdHolder.get()).isNull();
     }
 }

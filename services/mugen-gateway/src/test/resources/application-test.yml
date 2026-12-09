@@ -8,8 +8,10 @@ spring:
         webflux:
           redis-rate-limiter:
             config:
-              # Small enough to exhaust in a test, on a route only RateLimitTest uses; the
-              # other routes stay on the real default so nothing else trips it.
+              # Three requests, then one more per minute: a request costs 60 tokens and one
+              # token returns per second, so a slow machine cannot refill the bucket mid-test.
+              # On a route only RateLimitTest uses; the others keep the real default.
               limited:
                 replenish-rate: 1
-                burst-capacity: 3
+                requested-tokens: 60
+                burst-capacity: 180

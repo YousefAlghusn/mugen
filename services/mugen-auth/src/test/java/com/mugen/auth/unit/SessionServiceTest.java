@@ -27,6 +27,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
@@ -142,10 +143,15 @@ class SessionServiceTest {
     void unknownSessionIsRejected() {
         UUID unknown = UUID.randomUUID();
         when(sessions.findForRotation(unknown)).thenReturn(Optional.empty());
+        Session revoked = sessionAtVersion(1);
+        revoked.revoke();
+        when(sessions.findForRotation(revoked.getId())).thenReturn(Optional.of(revoked));
 
-        assertThatThrownBy(() -> sessionService.rotate(unknown, 0))
-                .isInstanceOf(AuthExceptions.SessionNotFound.class)
-                .hasMessage("Session is no longer valid.");
+        Throwable forUnknown = catchThrowable(() -> sessionService.rotate(unknown, 0));
+        Throwable forRevoked = catchThrowable(() -> sessionService.rotate(revoked.getId(), 1));
+
+        assertThat(forUnknown).isInstanceOf(AuthExceptions.SessionNotFound.class)
+                .hasMessage(forRevoked.getMessage());
     }
 
     @Test

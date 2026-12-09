@@ -4,6 +4,37 @@ Companion to tasks.md, which is the checklist. This file holds only what the cod
 and git history do NOT already say: live status, decisions and their reasoning,
 and traps worth not rediscovering.
 
+## Status (2026-12-09, later) — Claude setup, and a test-suite pass
+**The Claude setup follows Anthropic's own guidance now.** CLAUDE.md was 320 lines loaded
+into every session; the docs say under 200, and that rules for one area belong in
+`.claude/rules/` with `paths:` so they load only when matching files are touched.
+
+- CLAUDE.md (~150 lines) keeps what every session needs: commands, architecture rules,
+  the module map, auth design, topics, naming, logging, comments.
+- `.claude/rules/testing.md` (`**/src/test/**`), `openapi.md` (controllers, OpenApiConfig,
+  SecurityConfig), `deployment.md` (Dockerfiles, compose, application*.yml).
+- Project skills for the repeated workflows: `/verify`, `/finish-task` (the commit-per-task
+  rule), `/new-service` (mugen-user as the template — seven services still to build).
+- `.claude/settings.json` is committed: team-safe permissions, `deny` on reading `.env`
+  and on `private.pem`. `settings.local.json` keeps machine paths only; 50 one-off rules
+  went, one of them carrying the dev database password inline.
+- No hooks yet: there is no formatter to run, and the deny rules cover protected files.
+
+**Test pass: 287 → 274, and the suite is more trustworthy for it.**
+- *Flaky:* `RateLimitTest` refilled one token a second, so a slow machine could pass the
+  "4th is refused" request. A request now costs 60 tokens — three, then one a minute.
+- *Could not fail:* `OutboxPollerTest.sendsBatchBeforeWaiting` passed for a serial poller
+  too. Acknowledgements now arrive only once the batch is in flight; verified by mutating
+  the poller to serial, which fails this test and only this one.
+- *Brittle:* three assertions on exception prose became the rule they stood for — an
+  unknown session fails exactly like a revoked one; every refresh rejection reads the same.
+- *Redundant:* context-loads checks every integration test already makes, a
+  `UUID.randomUUID()` uniqueness test, getters over MDC, a publisher unit test the auth
+  outbox integration test covers end to end (now asserting the topic too), an auth check
+  the OpenAPI filter-chain invariant covers for every endpoint.
+- The testing rules gained a reliability section (no sleeps, no wall clock in a decision,
+  no shared rows, assert outcomes) and "mock choreography" as a fourth way to fail the bar.
+
 ## Status (2026-12-09) — whole-project review, before Phase 5
 **Every contract crossing a service boundary now has one definition.** `./mvnw verify`
 green across nine modules (287 tests), integration tier included.

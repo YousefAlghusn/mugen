@@ -23,10 +23,12 @@ class CursorTest {
         assertThat(Cursor.decode(cursor.encode())).contains(cursor);
     }
 
+    /** The first page has no cursor, and must start ahead of every row a service will ever write. */
     @Test
     void absentMeansTheFirstPage() {
-        assertThat(Cursor.decode(null)).isEmpty();
-        assertThat(Cursor.decode("")).isEmpty();
+        assertThat(Cursor.decodeOrStart(null)).isEqualTo(Cursor.START);
+        assertThat(Cursor.decodeOrStart("")).isEqualTo(Cursor.START);
+        assertThat(Cursor.START.createdAt()).isAfter(Instant.parse("9000-01-01T00:00:00Z"));
     }
 
     @Test

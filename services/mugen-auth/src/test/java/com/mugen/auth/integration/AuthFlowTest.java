@@ -20,6 +20,7 @@ import static com.mugen.auth.support.AuthFixtures.PASSWORD;
 import static com.mugen.auth.support.AuthFixtures.uniqueEmail;
 import static com.mugen.auth.support.AuthFixtures.uniqueUsername;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -190,13 +191,6 @@ class AuthFlowTest {
                 .andExpect(status().isNoContent());
     }
 
-    @Test
-    @DisplayName("protected endpoints reject an unauthenticated caller")
-    void protectedEndpointsRequireToken() throws Exception {
-        mockMvc.perform(get("/api/v1/auth/me")).andExpect(status().isUnauthorized());
-        mockMvc.perform(get("/api/v1/auth/sessions")).andExpect(status().isUnauthorized());
-    }
-
     /**
      * The finding this service was left with after its first real run: with the session
      * revoked, {@code /validate} answered 401 while {@code /sessions} still answered 200,
@@ -234,6 +228,6 @@ class AuthFlowTest {
         mockMvc.perform(get("/api/v1/auth/sessions").header(HttpHeaders.AUTHORIZATION, account.bearer()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(2))
-                .andExpect(jsonPath("$[?(@.current == true)].length()").exists());
+                .andExpect(jsonPath("$[?(@.current == true)]", hasSize(1)));
     }
 }

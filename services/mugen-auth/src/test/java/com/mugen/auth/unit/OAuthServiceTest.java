@@ -338,13 +338,12 @@ class OAuthServiceTest {
             when(profileMapper.map(any(), any())).thenReturn(verifiedProfile());
             when(ssoAccountService.linkOrCreate(OAuthProvider.GOOGLE, verifiedProfile()))
                     .thenReturn(new SsoAccountService.SsoUser(user, false));
-            when(authService.issueTokens(any(), any())).thenReturn(expected);
-
             RequestContext context = new RequestContext("JUnit", "127.0.0.1");
+            when(authService.issueTokens(user, context)).thenReturn(expected);
+
             TokenPair tokens = oauthService.complete(OAuthProvider.GOOGLE, pending, "code", "state", context);
 
             assertThat(tokens).isEqualTo(expected);
-            verify(authService).issueTokens(user, context);
         }
 
         private OAuth2AccessTokenResponse accessTokenResponse() {

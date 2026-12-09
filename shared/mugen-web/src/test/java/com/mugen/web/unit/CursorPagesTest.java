@@ -49,12 +49,6 @@ class CursorPagesTest {
         assertThat(CursorPages.size(7)).isEqualTo(7);
     }
 
-    @Test
-    void theFirstPageStartsAheadOfEveryRow() {
-        assertThat(Cursor.decodeOrStart(null)).isEqualTo(Cursor.START);
-        assertThat(Cursor.START.createdAt()).isAfter(Instant.now().plusSeconds(100L * 365 * 24 * 3600));
-    }
-
     private static List<Row> rows(int count) {
         Instant now = Instant.now();
         return IntStream.range(0, count)

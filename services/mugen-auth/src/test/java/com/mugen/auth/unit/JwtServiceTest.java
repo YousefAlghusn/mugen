@@ -26,6 +26,7 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.security.oauth2.jwt.JwtIssuerValidator;
 import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
+import org.springframework.security.oauth2.jwt.JwtValidationException;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -40,6 +41,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowable;
 
 /**
  * The keypair is generated in-process rather than read from
@@ -133,7 +135,7 @@ class JwtServiceTest {
         // Without the type claim this would verify: same key, same issuer, unexpired.
         // It would authenticate a caller off a 30-day cookie credential.
         assertThatThrownBy(() -> decoderFor(TokenType.ACCESS).decode(refreshToken))
-                .hasMessageContaining("Token is not valid for this endpoint");
+                .isInstanceOf(JwtValidationException.class);
     }
 
     @Test
@@ -210,7 +212,9 @@ class JwtServiceTest {
     void rejectionMessageIsOpaque() {
         String accessToken = jwtService.generateAccessToken(userWithId(UUID.randomUUID()), UUID.randomUUID());
 
-        assertThatThrownBy(() -> jwtService.parseRefreshToken(accessToken))
-                .hasMessage("Refresh token is not valid.");
+        Throwable wrongType = catchThrowable(() -> jwtService.parseRefreshToken(accessToken));
+        Throwable garbage = catchThrowable(() -> jwtService.parseRefreshToken("not.a.jwt"));
+
+        assertThat(wrongType).hasMessage(garbage.getMessage());
     }
 }

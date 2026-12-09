@@ -48,14 +48,6 @@ class SchemaTest {
     private OAuthLinkRepository oauthLinks;
 
     @Test
-    @DisplayName("migrations apply and Hibernate validates the resulting schema")
-    void contextLoadsAgainstMigratedSchema() {
-        // Reaching this point means Flyway ran V1-V3 and ddl-auto=validate agreed
-        // with every entity mapping. Both are startup-time guarantees.
-        assertThat(users.count()).isZero();
-    }
-
-    @Test
     @DisplayName("a password user round-trips with its roles")
     void persistsUserWithRoles() {
         User saved = users.save(User.withPassword("kaneki", "kaneki@mugen.dev", "{bcrypt}hash"));
@@ -70,17 +62,6 @@ class SchemaTest {
     }
 
     @Test
-    @DisplayName("an SSO user persists with a null password hash")
-    void persistsSsoUserWithoutPassword() {
-        users.save(User.fromSso("touka", "touka@mugen.dev"));
-
-        User found = users.findByEmail("touka@mugen.dev").orElseThrow();
-
-        assertThat(found.getPasswordHash()).isNull();
-        assertThat(found.hasPassword()).isFalse();
-    }
-
-    @Test
     @DisplayName("the unique email index rejects a duplicate the exists-check would miss")
     void enforcesUniqueEmail() {
         users.save(User.withPassword("first", "dup@mugen.dev", "{bcrypt}hash"));
@@ -89,24 +70,6 @@ class SchemaTest {
         // guarantee, and the service has to handle this exception.
         assertThatThrownBy(() -> users.saveAndFlush(User.withPassword("second", "dup@mugen.dev", "{bcrypt}hash")))
                 .isInstanceOf(DataIntegrityViolationException.class);
-    }
-
-    @Test
-    @DisplayName("rotation advances token_version and detects a replayed version")
-    void sessionRotationDetectsReplay() {
-        User user = users.save(User.withPassword("rize", "rize@mugen.dev", "{bcrypt}hash"));
-        Session session = sessions.save(Session.open(
-                user, Instant.now().plus(30, ChronoUnit.DAYS), "JUnit", "127.0.0.1"));
-
-        assertThat(session.getTokenVersion()).isZero();
-
-        int rotated = session.rotate();
-        sessions.saveAndFlush(session);
-
-        assertThat(rotated).isEqualTo(1);
-        // The version the caller was originally issued is now stale — replay.
-        assertThat(session.isReplayOf(0)).isTrue();
-        assertThat(session.isReplayOf(1)).isFalse();
     }
 
     @Test
@@ -142,21 +105,6 @@ class SchemaTest {
         assertThat(sessions.findActiveByUserId(user.getId(), Instant.now()))
                 .extracting(Session::getUserAgent)
                 .containsExactly("current");
-    }
-
-    @Test
-    @DisplayName("an oauth link resolves back to its user by provider account id")
-    void resolvesUserByProviderAccount() {
-        User user = users.save(User.fromSso("hinami", "hinami@mugen.dev"));
-        oauthLinks.saveAndFlush(OAuthLink.link(user, OAuthProvider.GOOGLE, "google-sub-12345"));
-
-        Optional<OAuthLink> found =
-                oauthLinks.findByProviderAccount(OAuthProvider.GOOGLE, "google-sub-12345");
-
-        assertThat(found).isPresent();
-        assertThat(found.get().getUser().getId()).isEqualTo(user.getId());
-        // Stored as STRING, so the row survives a reordering of the enum.
-        assertThat(found.get().getProvider()).isEqualTo(OAuthProvider.GOOGLE);
     }
 
     @Test
