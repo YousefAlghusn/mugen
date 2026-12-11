@@ -33,7 +33,9 @@ A new session in its own worktree, branch `feat/<service>` from `main`, with the
 1. Whole-branch review over `main...feat/<service>`, these in parallel, each fresh:
    - `pr-review-toolkit:code-reviewer` — bugs and CLAUDE.md rules across tasks;
    - `pr-review-toolkit:type-design-analyzer` — the service's entities, records and events;
-   - `pr-review-toolkit:comment-analyzer` — comments that no longer match the code.
+   - `pr-review-toolkit:comment-analyzer` — comments that no longer match the code;
+   - `test-auditor` — the service's whole suite, which no per-task review saw at once;
+   - `/security-review` — the branch's endpoints, tokens and input handling.
    Important findings go back to the builder.
 2. `archify-pr` on the branch: a diagram of what the service adds, for the user to read
    before the merge. Output stays in `.archify/`, never committed.
