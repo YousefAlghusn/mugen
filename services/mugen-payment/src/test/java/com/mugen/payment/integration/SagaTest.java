@@ -29,7 +29,7 @@ import static org.mockito.Mockito.doAnswer;
  * <p>
  * The publisher is a spy so the compensation path can make the completing transaction
  * fail for real, after its event row was written: only a real rollback shows that the
- * row and the event go together.
+ * row and the event go together. It costs this class a context of its own, deliberately.
  */
 @IntegrationTest
 class SagaTest {

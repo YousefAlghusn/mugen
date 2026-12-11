@@ -41,7 +41,7 @@ class SagaOrchestratorTest {
     @Mock private PaymentLedger paymentLedger;
     @InjectMocks private SagaOrchestrator saga;
 
-    private final Payment settled = Payment.pending(USER_ID, AMOUNT, "EUR");
+    private final Payment settled = pending();
 
     @BeforeEach
     void openedPending() {
@@ -71,7 +71,7 @@ class SagaOrchestratorTest {
     void aProviderErrorIsAnUnknownOutcomeNotADecline() {
         when(paymentProvider.charge(PAYMENT_ID, AMOUNT, "EUR")).thenThrow(new IllegalStateException("timeout"));
 
-        assertThatThrownBy(() -> saga.run(USER_ID, AMOUNT, "EUR")).isInstanceOf(PaymentExceptions.OutcomeUnknown.class);
+        assertOutcomeUnknown();
         verify(paymentLedger, never()).decline(any());
     }
 
@@ -81,34 +81,68 @@ class SagaOrchestratorTest {
         @BeforeEach
         void chargedButNotRecorded() {
             when(paymentProvider.charge(PAYMENT_ID, AMOUNT, "EUR")).thenReturn(new ChargeResult.Approved(CHARGE_ID));
-            when(paymentLedger.complete(PAYMENT_ID, CHARGE_ID)).thenThrow(new IllegalStateException("database down"));
+            when(paymentLedger.complete(PAYMENT_ID, CHARGE_ID)).thenThrow(new IllegalStateException("commit failed"));
         }
 
         @Test
         void theChargeIsRefundedAndThePaymentFails() {
+            when(paymentLedger.current(PAYMENT_ID)).thenReturn(pending());
             when(paymentLedger.refunded(PAYMENT_ID, CHARGE_ID)).thenReturn(settled);
 
             assertThat(saga.run(USER_ID, AMOUNT, "EUR")).isSameAs(settled);
             verify(paymentProvider).refund(CHARGE_ID);
         }
 
-        /** Charged, unrecorded and not given back: the one state where money may stand. */
+        /** A commit can fail after the database committed: a payment that did complete is never refunded. */
+        @Test
+        void aPaymentThatCompletedDespiteTheErrorIsNotRefunded() {
+            Payment completed = pending();
+            completed.complete(CHARGE_ID);
+            when(paymentLedger.current(PAYMENT_ID)).thenReturn(completed);
+
+            assertThat(saga.run(USER_ID, AMOUNT, "EUR")).isSameAs(completed);
+            verify(paymentProvider, never()).refund(any());
+        }
+
+        /** Nobody can say whether it was recorded, so nothing is undone and money may stand. */
+        @Test
+        void anUnreadableRecordRefundsNothingAndLeavesTheOutcomeUnknown() {
+            when(paymentLedger.current(PAYMENT_ID)).thenThrow(new IllegalStateException("database down"));
+
+            assertOutcomeUnknown();
+            verify(paymentProvider, never()).refund(any());
+        }
+
+        /** Charged, unrecorded and not given back: money stands. */
         @Test
         void aFailedRefundLeavesTheOutcomeUnknown() {
+            when(paymentLedger.current(PAYMENT_ID)).thenReturn(pending());
             doThrow(new IllegalStateException("provider down")).when(paymentProvider).refund(CHARGE_ID);
 
-            assertThatThrownBy(() -> saga.run(USER_ID, AMOUNT, "EUR")).isInstanceOf(PaymentExceptions.OutcomeUnknown.class);
+            assertOutcomeUnknown();
             verify(paymentLedger, never()).refunded(any(), any());
         }
 
-        /** Refunded but still PENDING: no money stands, so this must not claim the outcome is unknown. */
+        /** Refunded but not recorded: no money stands, so this must not claim the outcome is unknown. */
         @Test
         void aRefundThatCannotBeRecordedIsAPlainFailure() {
+            when(paymentLedger.current(PAYMENT_ID)).thenReturn(pending());
             when(paymentLedger.refunded(PAYMENT_ID, CHARGE_ID)).thenThrow(new IllegalStateException("database down"));
 
             assertThatThrownBy(() -> saga.run(USER_ID, AMOUNT, "EUR"))
                     .isNotInstanceOf(PaymentExceptions.OutcomeUnknown.class)
                     .isInstanceOf(IllegalStateException.class);
         }
+    }
+
+    private static Payment pending() {
+        return Payment.pending(USER_ID, AMOUNT, "EUR");
+    }
+
+    /** The payment it names is how support finds the money that may stand. */
+    private void assertOutcomeUnknown() {
+        assertThatThrownBy(() -> saga.run(USER_ID, AMOUNT, "EUR"))
+                .isInstanceOfSatisfying(PaymentExceptions.OutcomeUnknown.class,
+                        unknown -> assertThat(unknown.getPaymentId()).isEqualTo(PAYMENT_ID));
     }
 }

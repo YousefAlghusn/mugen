@@ -10,10 +10,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * The only provider there is: no money moves. It keeps every charge in memory so what
- * the saga did to it — charged once, refunded — can be checked from outside.
- */
+/** The only provider there is: no money moves, and every charge is kept in memory to be checked. */
 @Slf4j
 @Component
 @RequiredArgsConstructor

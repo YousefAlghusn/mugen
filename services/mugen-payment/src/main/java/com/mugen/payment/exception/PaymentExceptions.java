@@ -5,6 +5,7 @@ import com.mugen.web.error.ApiError;
 import com.mugen.web.error.AppException;
 import com.mugen.web.error.BusinessRuleException;
 import com.mugen.web.error.ConflictException;
+import lombok.Getter;
 
 import java.util.UUID;
 
@@ -27,15 +28,17 @@ public final class PaymentExceptions {
         }
     }
 
-    /**
-     * The provider may have taken the money and nothing here can say whether it did: it
-     * failed mid-charge, or a refund failed. A 500, and its key stays claimed so no retry
-     * can charge again.
-     */
+    /** The provider may have the money and nothing here can say: its key stays claimed, so no retry charges again. */
+    @ApiError(description = "The provider may have taken the money and its outcome could not be confirmed. "
+            + "Do not pay again, under this key or a new one: quote the traceId to support.")
+    @Getter
     public static class OutcomeUnknown extends AppException {
+        private final UUID paymentId;
+
         public OutcomeUnknown(UUID paymentId, Throwable cause) {
             super("The outcome of payment %s could not be confirmed. Do not pay again; quote the traceId to support."
                     .formatted(paymentId), cause);
+            this.paymentId = paymentId;
         }
     }
 

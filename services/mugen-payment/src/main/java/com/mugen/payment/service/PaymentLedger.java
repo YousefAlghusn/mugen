@@ -9,12 +9,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.util.UUID;
 
-/**
- * The saga's database steps, each its own transaction. A bean of its own so the
- * orchestrator's calls cross the proxy: called on {@code this}, {@code @Transactional}
- * would never apply. Every step reloads the payment by id, so a step that rolled back
- * leaves nothing stale in memory for the next one to trip on.
- */
+/** The saga's database steps, each its own transaction, each reloading the payment by id. */
+// A bean apart from the orchestrator so its calls cross the proxy: on `this`, @Transactional
+// would never apply. Reloading means a step that rolled back leaves nothing stale behind.
 @Service
 @RequiredArgsConstructor
 public class PaymentLedger {
@@ -49,6 +46,12 @@ public class PaymentLedger {
         Payment payment = find(paymentId);
         payment.refunded(chargeId);
         return payment;
+    }
+
+    /** The row as committed, for when the saga cannot trust what a failed step left in memory. */
+    @Transactional(readOnly = true)
+    public Payment current(UUID paymentId) {
+        return find(paymentId);
     }
 
     private Payment find(UUID paymentId) {
