@@ -50,7 +50,9 @@ spring:
 
   flyway:
     enabled: true
-    locations: classpath:db/migration
+    # The service's own migrations, then the shared outbox table from the module that
+    # owns the entity mapped to it (V1000, so it sorts after ours).
+    locations: classpath:db/migration,classpath:db/outbox/postgresql
 
   data:
     redis:
@@ -104,6 +106,17 @@ mugen:
   jwt:
     public-key: ${JWT_PUBLIC_KEY_PATH:classpath:keys/public.pem}
     issuer: https://mugen.dev/auth
+
+  outbox:
+    enabled: ${MUGEN_OUTBOX_ENABLED:true}
+    poll-interval: ${MUGEN_OUTBOX_POLL_INTERVAL:1s}
+    batch-size: ${MUGEN_OUTBOX_BATCH_SIZE:100}
+    send-timeout: ${MUGEN_OUTBOX_SEND_TIMEOUT:10s}
+    initial-backoff: ${MUGEN_OUTBOX_INITIAL_BACKOFF:2s}
+    max-backoff: ${MUGEN_OUTBOX_MAX_BACKOFF:5m}
+    alert-after-attempts: ${MUGEN_OUTBOX_ALERT_AFTER_ATTEMPTS:10}
+    retention: ${MUGEN_OUTBOX_RETENTION:7d}
+    purge-interval: ${MUGEN_OUTBOX_PURGE_INTERVAL:1h}
 
 management:
   server:

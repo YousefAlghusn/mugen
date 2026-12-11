@@ -1,2 +1,8 @@
 # Test configuration for every tier, layered over the real application.yml. One file
 # rather than per-class properties: the integration tier caches one context.
+
+mugen:
+  outbox:
+    # Rows are still written — the saga tests assert them — only the draining is off,
+    # since there is no broker to drain to.
+    enabled: false
