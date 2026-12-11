@@ -4,6 +4,13 @@ Companion to tasks.md, which is the checklist. This file holds only what the cod
 and git history do NOT already say: live status, decisions and their reasoning,
 and traps worth not rediscovering.
 
+## Status (2026-12-11) — architecture rules finalised
+Five open rules decided before parallel service work: events (add-only records, no PII),
+read models over HTTP, shared infrastructure vs shared data, GraphQL in post only, and who
+may change `shared/`. Reasoning in `docs/superpowers/specs/2026-12-11-architecture-rules-design.md`.
+`UserRegisteredEvent` lost `email` (nobody read it; the log keeps it forever);
+`UserProfileUpdatedEvent` exists for feed and notification, not yet published.
+
 ## Status (2026-12-10) — mugen-user audit, and an anonymous hole the invariant found
 **`PublicEndpointMatcher` opened `GET /api/v1/users/me` to anonymous callers.** It matched
 the request against the *public* handlers' patterns only, and the public `/{userId}`

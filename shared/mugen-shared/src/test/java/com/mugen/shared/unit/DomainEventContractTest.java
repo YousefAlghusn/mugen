@@ -5,6 +5,7 @@ import com.mugen.shared.event.PaymentCompletedEvent;
 import com.mugen.shared.event.PostCreatedEvent;
 import com.mugen.shared.event.PostLikedEvent;
 import com.mugen.shared.event.UserFollowedEvent;
+import com.mugen.shared.event.UserProfileUpdatedEvent;
 import com.mugen.shared.event.UserRegisteredEvent;
 import com.mugen.shared.event.VideoProgressEvent;
 import com.mugen.shared.event.VideoTranscodeJobEvent;
@@ -42,7 +43,8 @@ class DomainEventContractTest {
 
     static Stream<DomainEvent> allEventTypes() {
         return Stream.of(
-                new UserRegisteredEvent(UUID.randomUUID(), UUID.randomUUID(), "kaneki", "k@mugen.dev", WHEN),
+                new UserRegisteredEvent(UUID.randomUUID(), UUID.randomUUID(), "kaneki", WHEN),
+                new UserProfileUpdatedEvent(UUID.randomUUID(), UUID.randomUUID(), "Kaneki", null, WHEN),
                 new UserFollowedEvent(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), WHEN),
                 new PostCreatedEvent(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
                         "preview", List.of("mugen-media/a.png"), WHEN),
@@ -96,5 +98,15 @@ class DomainEventContractTest {
 
         assertThat(parsed.username()).isEqualTo("kaneki");
         assertThat(parsed.occurredAt()).isEqualTo(WHEN);
+    }
+
+    /** The event log keeps everything, for every consumer: an email there is PII nobody can recall. */
+    @Test
+    @DisplayName("a registration carries no email")
+    void aRegistrationCarriesNoEmail() throws Exception {
+        String json = mapper.writeValueAsString(
+                new UserRegisteredEvent(UUID.randomUUID(), UUID.randomUUID(), "kaneki", WHEN));
+
+        assertThat(json).doesNotContain("\"email\"");
     }
 }

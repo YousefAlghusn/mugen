@@ -41,9 +41,17 @@ Always `./mvnw` (`.\mvnw.cmd` on Windows), never a bare `mvn` — the wrapper pi
 - Run a service on the host: `cd services/mugen-auth && ../../mvnw spring-boot:run`
 
 ## Architecture rules
-- Services NEVER share databases or call each other's DB directly
-- Inter-service HTTP only for enrichment, wrapped in a Resilience4j circuit breaker
+- Services NEVER share data or call each other's DB directly. One Redis, Kafka or MinIO
+  is shared *infrastructure*; a key, topic or bucket two services touch is a contract in
+  mugen-shared (`RevocationKeys`), every other key is prefixed by its owner (`feed:`)
+- Another service's data is a local read model fed by its events. HTTP only where stale
+  is wrong, not merely old — behind a Resilience4j circuit breaker with a stated fallback
 - All async communication via Kafka; outbox for any publish atomic with a DB write
+- An event is a record in `com.mugen.shared.event`, on main before either side is
+  built. Fields are add-only; removing one means a new topic. No PII on Kafka — ids only
+- REST everywhere; GraphQL in mugen-post only, a deliberate exception
+- `shared/` changes on its own branch, merged before the service that needs it starts. A
+  service's work never edits `shared/`; it stops and asks for the contract
 - Gateway is the ONLY entry point — clients never call services directly
 - Cursor pagination everywhere (`CursorPages`, `{ items, nextCursor }`) — never OFFSET
 - Presigned URLs for all MinIO file serving — never stream files through a service
@@ -86,6 +94,7 @@ KRaft mode, Eureka, Config Server (`config-repo/` served by `config-server/`, im
 | Topic | Producer | Consumers |
 |---|---|---|
 | mugen.user.registered | auth | user, search |
+| mugen.user.profile-updated | user | feed, notification |
 | mugen.user.followed | user | notification |
 | mugen.post.created | post | feed, search, notification |
 | mugen.post.liked | post | notification, feed |

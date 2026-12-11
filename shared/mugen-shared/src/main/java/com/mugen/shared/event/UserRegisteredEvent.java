@@ -15,7 +15,6 @@ public record UserRegisteredEvent(
         UUID eventId,
         UUID userId,
         String username,
-        String email,
         Instant occurredAt
 ) implements DomainEvent {
 }

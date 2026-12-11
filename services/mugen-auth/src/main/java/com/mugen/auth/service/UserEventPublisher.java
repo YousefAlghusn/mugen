@@ -31,7 +31,7 @@ public class UserEventPublisher {
      */
     public void userRegistered(User user) {
         UserRegisteredEvent event = new UserRegisteredEvent(
-                UUID.randomUUID(), user.getId(), user.getUsername(), user.getEmail(), Instant.now());
+                UUID.randomUUID(), user.getId(), user.getUsername(), Instant.now());
 
         // Keyed by user, so everything about one account lands on one partition and
         // stays in order relative to itself.

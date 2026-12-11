@@ -692,6 +692,8 @@ application.yml files and restarting each.
 ### 4.6 Kafka
 - [x] UserRegisteredConsumer (mugen.user.registered → create UserProfile) — binds the
       producer's string to the shared record by name, no type header
+- [ ] Publish `mugen.user.profile-updated` on a profile edit and an avatar confirm, through
+  the outbox — feed and notification build their read models from it
 - [x] UserEventPublisher (publish mugen.user.followed) — `FollowEventPublisher`, one line
       over the shared outbox
 

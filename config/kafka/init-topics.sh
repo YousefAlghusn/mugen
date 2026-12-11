@@ -13,6 +13,7 @@ KAFKA_TOPICS="/opt/kafka/bin/kafka-topics.sh"
 TOPICS=(
   "mugen.user.registered"
   "mugen.user.followed"
+  "mugen.user.profile-updated"
   "mugen.post.created"
   "mugen.post.liked"
   "mugen.video.transcode.jobs"

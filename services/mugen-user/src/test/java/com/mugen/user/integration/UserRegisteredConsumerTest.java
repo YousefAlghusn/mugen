@@ -26,7 +26,7 @@ class UserRegisteredConsumerTest {
     @Autowired private JsonMapper json;
 
     private static UserRegisteredEvent registration(String username) {
-        return new UserRegisteredEvent(UUID.randomUUID(), UUID.randomUUID(), username, username + "@mugen.dev", Instant.now());
+        return new UserRegisteredEvent(UUID.randomUUID(), UUID.randomUUID(), username, Instant.now());
     }
 
     @Test
@@ -64,14 +64,4 @@ class UserRegisteredConsumerTest {
         assertThat(profiles.findById(event.userId())).isPresent();
     }
 
-    /** The email is in the event because mugen-search wants it; it is not this service's to keep. */
-    @Test
-    void keepsNoEmail() {
-        UserRegisteredEvent event = registration("yomo");
-
-        consumer.handle(event);
-
-        assertThat(json.writeValueAsString(profiles.findById(event.userId()).orElseThrow()))
-                .doesNotContain("@mugen.dev");
-    }
 }

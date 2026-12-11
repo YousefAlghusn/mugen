@@ -10,6 +10,9 @@ public final class Topics {
     /** {@link UserRegisteredEvent}. Producer: auth. Consumers: user, search. */
     public static final String USER_REGISTERED = "mugen.user.registered";
 
+    /** {@link UserProfileUpdatedEvent}. Producer: user. Consumers: feed, notification. */
+    public static final String USER_PROFILE_UPDATED = "mugen.user.profile-updated";
+
     /** {@link UserFollowedEvent}. Producer: user. Consumers: notification. */
     public static final String USER_FOLLOWED = "mugen.user.followed";
 
