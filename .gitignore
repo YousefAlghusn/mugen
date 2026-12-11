@@ -47,3 +47,6 @@ docker-data/
 # --- Claude Code: personal, per-machine ---
 CLAUDE.local.md
 .claude/settings.local.json
+
+# archify diagram output
+.archify/

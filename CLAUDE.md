@@ -13,18 +13,21 @@ The superpowers skills are the process; these project choices override their def
 
 | When | Use | Project override |
 |---|---|---|
+| Starting work on something touched before | claude-mem:mem-search | Memory only — see below |
 | Starting a service or a multi-step task | superpowers:writing-plans, then `/new-service` | `tasks.md` is the spec — brainstorm only an open design choice; work through it without pausing to ask |
 | Writing any behaviour | superpowers:test-driven-development | The bar in `.claude/rules/testing.md` decides which tests exist; every test is still seen red first |
 | A failure, bug or unexpected behaviour | superpowers:systematic-debugging | Pin the bug at the lowest tier that could have seen it |
 | A schema change | `/add-migration` | — |
 | About to say it works | `/verify` (superpowers:verification-before-completion) | A tier that did not run is "not run" |
 | Tests added or a suite finished | the `test-auditor` agent | — |
-| Reviewing a change / acting on review | `/code-review`, superpowers:receiving-code-review | — |
+| Reviewing a change / acting on review | `/code-review`, the pr-review-toolkit agents, superpowers:receiving-code-review | `silent-failure-hunter` on any catch or fallback; `archify-pr` only for a material diff |
+| Explaining or auditing the architecture | archify, claude-mem:pathfinder | Output lands in `.archify/`, never committed; decisions go to `docs/dev/context.md` |
 | Task done | `/finish-task` | Commit and push unasked; replaces finishing-a-development-branch's menu |
 | Editing a skill, rule or this file | superpowers:writing-skills | Skill descriptions say *when*, never the workflow |
 
 Not used here: git worktrees (one branch per service) and subagent-driven development
-(only when the user asks for subagents).
+(only when the user asks for subagents). claude-mem is memory, not process: its
+`make-plan`, `do`, `build` and work-state lists stay unused, so there is one plan, superpowers'.
 
 ## Commands
 Always `./mvnw` (`.\mvnw.cmd` on Windows), never a bare `mvn` — the wrapper pins Maven
