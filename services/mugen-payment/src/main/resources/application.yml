@@ -111,6 +111,9 @@ mugen:
     idempotency:
       # A key is held this long: its claim while the request runs, then its response.
       ttl: ${MUGEN_PAYMENT_IDEMPOTENCY_TTL:24h}
+    fake-provider:
+      # The only provider: no money moves. Amounts above this are declined.
+      decline-above: ${MUGEN_PAYMENT_FAKE_PROVIDER_DECLINE_ABOVE:10000.00}
 
   outbox:
     enabled: ${MUGEN_OUTBOX_ENABLED:true}

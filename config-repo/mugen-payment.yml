@@ -4,6 +4,8 @@ mugen:
   payment:
     idempotency:
       ttl: ${MUGEN_PAYMENT_IDEMPOTENCY_TTL:24h}
+    fake-provider:
+      decline-above: ${MUGEN_PAYMENT_FAKE_PROVIDER_DECLINE_ABOVE:10000.00}
 
   outbox:
     poll-interval: ${MUGEN_OUTBOX_POLL_INTERVAL:1s}

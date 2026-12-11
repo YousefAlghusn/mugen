@@ -2,8 +2,11 @@ package com.mugen.payment.exception;
 
 import com.mugen.shared.error.ErrorCode;
 import com.mugen.web.error.ApiError;
+import com.mugen.web.error.AppException;
 import com.mugen.web.error.BusinessRuleException;
 import com.mugen.web.error.ConflictException;
+
+import java.util.UUID;
 
 /**
  * mugen-payment's typed failures, on top of the shared hierarchy in mugen-web. Nested so
@@ -21,6 +24,18 @@ public final class PaymentExceptions {
     public static class IdempotencyKeyInFlight extends ConflictException {
         public IdempotencyKeyInFlight() {
             super("An earlier request with this Idempotency-Key has not finished.");
+        }
+    }
+
+    /**
+     * The provider may have taken the money and nothing here can say whether it did: it
+     * failed mid-charge, or a refund failed. A 500, and its key stays claimed so no retry
+     * can charge again.
+     */
+    public static class OutcomeUnknown extends AppException {
+        public OutcomeUnknown(UUID paymentId, Throwable cause) {
+            super("The outcome of payment %s could not be confirmed. Do not pay again; quote the traceId to support."
+                    .formatted(paymentId), cause);
         }
     }
 
