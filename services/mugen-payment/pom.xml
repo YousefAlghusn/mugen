@@ -18,7 +18,6 @@
     <description>Payments: an idempotent request, a saga over a payment provider, on Postgres.</description>
 
     <dependencies>
-        <!-- ============================= Web / security ============================= -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
@@ -37,7 +36,6 @@
             <artifactId>spring-boot-starter-oauth2-resource-server</artifactId>
         </dependency>
 
-        <!-- ============================== Persistence =============================== -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-jpa</artifactId>
@@ -61,15 +59,13 @@
             <scope>runtime</scope>
         </dependency>
 
-        <!-- ================================= Redis ==================================
-             Holds each Idempotency-Key's claim and the response it produced. -->
+        <!-- Redis holds each Idempotency-Key's claim and the response it produced. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-redis</artifactId>
         </dependency>
 
-        <!-- ================================= Kafka ==================================
-             Publishes mugen.payment.completed. Both halves of the Boot 4 split. -->
+        <!-- Publishes mugen.payment.completed. Both halves of the Boot 4 split. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-kafka</artifactId>
@@ -79,7 +75,6 @@
             <artifactId>spring-kafka</artifactId>
         </dependency>
 
-        <!-- ============================== Discovery ================================= -->
         <dependency>
             <groupId>org.springframework.cloud</groupId>
             <artifactId>spring-cloud-starter-netflix-eureka-client</artifactId>
@@ -89,7 +84,6 @@
             <artifactId>spring-cloud-starter-config</artifactId>
         </dependency>
 
-        <!-- ============================== API docs ================================== -->
         <dependency>
             <groupId>org.springdoc</groupId>
             <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
@@ -100,7 +94,6 @@
             <version>${therapi.version}</version>
         </dependency>
 
-        <!-- ============================ Shared contracts ============================ -->
         <dependency>
             <groupId>com.mugen</groupId>
             <artifactId>mugen-shared</artifactId>
@@ -110,7 +103,6 @@
             <artifactId>mugen-web</artifactId>
         </dependency>
 
-        <!-- ============================= Observability ============================== -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
@@ -132,7 +124,6 @@
             <artifactId>opentelemetry-exporter-otlp</artifactId>
         </dependency>
 
-        <!-- ================================= Test =================================== -->
         <dependency>
             <groupId>com.mugen</groupId>
             <artifactId>mugen-test</artifactId>
