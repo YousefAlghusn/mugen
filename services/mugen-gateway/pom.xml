@@ -18,7 +18,7 @@
     <description>The only entry point: routing, RS256 verification, revocation, rate limiting.</description>
 
     <dependencies>
-        <!-- ================================ Gateway =================================
+        <!-- Gateway
              The WebFlux server, deliberately. Spring Cloud 2025.x also ships a
              servlet-stack gateway (server-webmvc), but a proxy is the one workload
              where a non-blocking stack earns its complexity: every request holds a
@@ -46,7 +46,7 @@
             <artifactId>spring-cloud-starter-circuitbreaker-reactor-resilience4j</artifactId>
         </dependency>
 
-        <!-- ================================ Security ================================
+        <!-- Security
              The gateway is a resource server over tokens it cannot mint: it holds
              public.pem only. Same artifact as mugen-auth's verifier, so signing and
              verifying share one implementation and one set of validation rules. -->
@@ -59,7 +59,7 @@
             <artifactId>spring-boot-starter-oauth2-resource-server</artifactId>
         </dependency>
 
-        <!-- ================================= Redis ==================================
+        <!-- Redis
              Reactive, because the event loop must never block: one revocation lookup
              and one rate-limit script per request. The blocking starter mugen-auth
              uses would stall every other in-flight request for the round trip. -->
@@ -68,7 +68,7 @@
             <artifactId>spring-boot-starter-data-redis-reactive</artifactId>
         </dependency>
 
-        <!-- ============================ Shared contracts ============================ -->
+        <!-- Shared contracts -->
         <dependency>
             <groupId>com.mugen</groupId>
             <artifactId>mugen-shared</artifactId>
@@ -82,7 +82,7 @@
             <artifactId>mugen-web</artifactId>
         </dependency>
 
-        <!-- ============================= Observability ============================== -->
+        <!-- Observability -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
@@ -106,7 +106,7 @@
             <artifactId>opentelemetry-exporter-otlp</artifactId>
         </dependency>
 
-        <!-- ================================= Test =================================== -->
+        <!-- Test -->
         <dependency>
             <groupId>com.mugen</groupId>
             <artifactId>mugen-test</artifactId>

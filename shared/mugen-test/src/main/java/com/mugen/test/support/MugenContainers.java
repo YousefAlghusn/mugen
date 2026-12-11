@@ -102,7 +102,7 @@ public class MugenContainers {
         @SuppressWarnings("resource")
         ElasticsearchContainer elasticsearchContainer(Environment environment) {
             return new ElasticsearchContainer(image(environment, "elasticsearch",
-                    "docker.elastic.co/elasticsearch/elasticsearch:8.15.0"))
+                    "docker.elastic.co/elasticsearch/elasticsearch:9.1.5"))
                     .withEnv("xpack.security.enabled", "false");
         }
     }

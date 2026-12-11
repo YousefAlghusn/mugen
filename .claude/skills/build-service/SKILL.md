@@ -24,6 +24,8 @@ task if you touch anything outside.
 1. Take the next item of the phase not yet in the commit log. A setup item and the
    config it needs are one task; never two items in one commit.
 2. Build it with superpowers:test-driven-development under `.claude/rules/testing.md`.
+   Unsure of a library API (Spring Boot 4.1, Spring Cloud 2025.1, a client SDK)? Ask the
+   context7 MCP for the current docs before writing it; never guess from an older version.
 3. Commit: `task($ARGUMENTS): <the item, as written in tasks.md>`.
 4. Run `bash scripts/agent-gate.sh $ARGUMENTS`. On `GATE FAIL`, fix and rerun before review.
 5. Dispatch reviewers in parallel, each fresh, each given the service, the commit hash
@@ -35,6 +37,11 @@ task if you touch anything outside.
    follow-up commit `fix($ARGUMENTS): <what>`, then back to step 4. Minor findings are
    fixed when cheap and noted when not.
 7. Next task only when the gate passes and every reviewer's verdict is PASS.
+
+## When context runs long
+Before a task, if this session's context is heavy, run `claude-mem:handoff`: it writes
+`HANDOFF.md` in the worktree (never committed) so a fresh session continues from the
+commit log and that file without redoing work. Then report that a handoff is ready.
 
 ## Stop and report — never guess past these
 - The task needs a change in `shared/` (a contract, an error code, a shared module).
