@@ -1,0 +1,6 @@
+# mugen-notification's tunables. Topic names, the STOMP destinations and Redis key
+# prefixes are contracts and stay in the service.
+
+logging:
+  level:
+    com.mugen.notification: DEBUG
