@@ -15,11 +15,12 @@ public final class PaymentExceptions {
     }
 
     @ApiError(code = ErrorCode.DUPLICATE_IDEMPOTENCY_KEY,
-            description = "A request with this Idempotency-Key is still being processed. Retry once it has "
-                    + "finished: the retry returns that request's response, and nothing is charged twice.")
+            description = "An earlier request with this Idempotency-Key has no stored response: it is still "
+                    + "being processed, or its outcome is being resolved. Nothing is charged twice; retry the "
+                    + "same key later, and do not pay again under a new key.")
     public static class IdempotencyKeyInFlight extends ConflictException {
         public IdempotencyKeyInFlight() {
-            super("A request with this Idempotency-Key is still in progress.");
+            super("An earlier request with this Idempotency-Key has not finished.");
         }
     }
 

@@ -48,10 +48,12 @@ class IdempotencyServiceTest {
         /** The key is the caller's own: the same string from someone else is a different key. */
         @Test
         void isClaimedPerCaller() {
+            UUID alice = UUID.randomUUID();
+            UUID bob = UUID.randomUUID();
             String key = key();
-            idempotency.claim(UUID.randomUUID(), key, FINGERPRINT, Answer.class);
+            idempotency.claim(alice, key, FINGERPRINT, Answer.class);
 
-            assertThat(idempotency.claim(UUID.randomUUID(), key, FINGERPRINT, Answer.class)).isEmpty();
+            assertThat(idempotency.claim(bob, key, FINGERPRINT, Answer.class)).isEmpty();
         }
 
         /** A request that dies mid-flight must not hold its key for ever. */
@@ -62,7 +64,7 @@ class IdempotencyServiceTest {
 
             idempotency.claim(userId, key, FINGERPRINT, Answer.class);
 
-            assertThat(redis.getExpire("payment:idem:" + userId + ":" + key)).isPositive();
+            assertThat(secondsToLive(userId, key)).isPositive();
         }
     }
 
@@ -95,6 +97,17 @@ class IdempotencyServiceTest {
 
             assertThat(outcomes).filteredOn("claimed"::equals).hasSize(1);
             assertThat(outcomes).filteredOn(outcome -> !outcome.equals("claimed")).containsOnly("conflict");
+        }
+
+        /** A different request is refused outright, rather than told to retry what it should not. */
+        @Test
+        void aDifferentRequestUnderTheSameKeyIsRefusedAtOnce() {
+            UUID userId = UUID.randomUUID();
+            String key = key();
+            idempotency.claim(userId, key, FINGERPRINT, Answer.class);
+
+            assertThatThrownBy(() -> idempotency.claim(userId, key, "99.00 EUR", Answer.class))
+                    .isInstanceOf(PaymentExceptions.IdempotencyKeyReused.class);
         }
 
         /** Released after a failure that changed nothing, the key is usable again. */
@@ -145,12 +158,17 @@ class IdempotencyServiceTest {
 
             idempotency.complete(userId, key, FINGERPRINT, new Answer(UUID.randomUUID(), "COMPLETED"));
 
-            assertThat(redis.getExpire("payment:idem:" + userId + ":" + key)).isPositive();
+            assertThat(secondsToLive(userId, key)).isPositive();
         }
     }
 
     private static String key() {
         return UUID.randomUUID().toString();
+    }
+
+    /** The key format is the owner-prefix contract, so it is written out here rather than read from the service. */
+    private long secondsToLive(UUID userId, String key) {
+        return redis.getExpire("payment:idem:" + userId + ":" + key);
     }
 
     /** Runs the call from n threads released at once, and collects each answer. */

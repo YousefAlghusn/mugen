@@ -42,13 +42,17 @@ public class IdempotencyService {
             return Optional.empty();
         }
 
-        // Null only if the entry expired between the two calls: still somebody else's moment, so 409.
+        // Null if the holder released it or it expired in between: refuse, and a retry claims it.
         Entry earlier = read(redis.opsForValue().get(redisKey));
-        if (earlier == null || earlier.inFlight()) {
+        if (earlier == null) {
             throw new PaymentExceptions.IdempotencyKeyInFlight();
         }
+        // Before the in-flight check, so a different request is told at once not to retry.
         if (!earlier.fingerprint().equals(fingerprint)) {
             throw new PaymentExceptions.IdempotencyKeyReused();
+        }
+        if (earlier.inFlight()) {
+            throw new PaymentExceptions.IdempotencyKeyInFlight();
         }
         log.debug("Replayed the stored response userId={}", userId);
         return Optional.of(json.treeToValue(earlier.response(), responseType));
@@ -80,8 +84,9 @@ public class IdempotencyService {
     /** What Redis holds under a key: the request's fingerprint and, once it has one, its response. */
     record Entry(String fingerprint, JsonNode response) {
 
+        /** Either shape of "no response": the field left out, or written as null by a mapper that keeps nulls. */
         boolean inFlight() {
-            return response == null;
+            return response == null || response.isNull();
         }
     }
 }
