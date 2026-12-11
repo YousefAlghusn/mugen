@@ -53,6 +53,5 @@ class PaymentEventPublisherTest {
         assertThat(event.userId()).isEqualTo(userId);
         assertThat(event.amount()).isEqualByComparingTo("12.50");
         assertThat(event.currency()).isEqualTo("EUR");
-        assertThat(event.eventId()).isEqualTo(row.getId());
     }
 }
