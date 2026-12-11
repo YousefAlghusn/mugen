@@ -107,6 +107,11 @@ mugen:
     public-key: ${JWT_PUBLIC_KEY_PATH:classpath:keys/public.pem}
     issuer: https://mugen.dev/auth
 
+  payment:
+    idempotency:
+      # A key is held this long: its claim while the request runs, then its response.
+      ttl: ${MUGEN_PAYMENT_IDEMPOTENCY_TTL:24h}
+
   outbox:
     enabled: ${MUGEN_OUTBOX_ENABLED:true}
     poll-interval: ${MUGEN_OUTBOX_POLL_INTERVAL:1s}

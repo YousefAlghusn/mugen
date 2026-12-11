@@ -1,6 +1,10 @@
 # mugen-payment's tunables. Its payment and idempotency settings join as they are built.
 
 mugen:
+  payment:
+    idempotency:
+      ttl: ${MUGEN_PAYMENT_IDEMPOTENCY_TTL:24h}
+
   outbox:
     poll-interval: ${MUGEN_OUTBOX_POLL_INTERVAL:1s}
     batch-size: ${MUGEN_OUTBOX_BATCH_SIZE:100}
