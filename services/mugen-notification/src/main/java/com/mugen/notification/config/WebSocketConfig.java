@@ -1,6 +1,7 @@
 package com.mugen.notification.config;
 
 import com.mugen.notification.websocket.StompAuthenticationInterceptor;
+import com.mugen.notification.websocket.StompErrorHandler;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.messaging.simp.config.ChannelRegistration;
 import org.springframework.messaging.simp.config.MessageBrokerRegistry;
@@ -14,9 +15,11 @@ import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerCo
 public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     private final StompAuthenticationInterceptor stompAuthenticationInterceptor;
+    private final StompErrorHandler stompErrorHandler;
 
-    public WebSocketConfig(StompAuthenticationInterceptor stompAuthenticationInterceptor) {
+    public WebSocketConfig(StompAuthenticationInterceptor stompAuthenticationInterceptor, StompErrorHandler stompErrorHandler) {
         this.stompAuthenticationInterceptor = stompAuthenticationInterceptor;
+        this.stompErrorHandler = stompErrorHandler;
     }
 
     @Override
@@ -24,6 +27,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
         // Any origin: the identity is a token sent on CONNECT, never a cookie, so a hostile
         // page that opens a socket gets nothing without one. CORS stays the gateway's.
         registry.addEndpoint("/ws").setAllowedOriginPatterns("*");
+        registry.setErrorHandler(stompErrorHandler);
     }
 
     @Override

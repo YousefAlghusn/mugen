@@ -10,7 +10,6 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpHeaders;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageChannel;
-import org.springframework.messaging.simp.stomp.StompCommand;
 import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
 import org.springframework.messaging.support.ChannelInterceptor;
 import org.springframework.messaging.support.MessageHeaderAccessor;
@@ -25,7 +24,8 @@ import org.springframework.stereotype.Component;
  * Authenticates a STOMP session on CONNECT and keeps every later frame to the caller's own queue.
  * <p>
  * The gateway sees only the upgrade, which a browser cannot put a header on, so the
- * token arrives on CONNECT and this is the only check of it — revocation included.
+ * token arrives on CONNECT and this is the only check of it, revocation included. Only
+ * on CONNECT: an open socket outlives its token and a later revocation until it closes.
  */
 @Slf4j
 @Component
@@ -81,12 +81,17 @@ public class StompAuthenticationInterceptor implements ChannelInterceptor {
         }
         String sessionId = token.getClaimAsString(TokenClaims.SESSION_ID);
         if (sessionId == null) {
-            log.warn("Refused a STOMP connect with a token carrying no session userId={}", token.getSubject());
+            log.warn("Refused a STOMP connect with a token carrying no session stompSessionId={} userId={}",
+                    accessor.getSessionId(), token.getSubject());
             throw invalidToken();
         }
-        // No fallback: a Redis outage fails closed, as at the gateway.
-        if (Boolean.TRUE.equals(redis.hasKey(RevocationKeys.forSession(sessionId)))) {
-            log.warn("Refused a STOMP connect on a revoked session sessionId={}", sessionId);
+        // No fallback: a Redis outage fails closed, and StompErrorHandler logs it at ERROR.
+        Boolean revoked = redis.hasKey(RevocationKeys.forSession(sessionId));
+        if (revoked == null) {
+            throw new IllegalStateException("Redis gave no answer to the revocation lookup");
+        }
+        if (revoked) {
+            log.warn("Refused a STOMP connect on a revoked session sessionId={} stompSessionId={}", sessionId, accessor.getSessionId());
             throw new TokenRevokedException();
         }
         log.debug("STOMP session authenticated userId={} stompSessionId={}", token.getSubject(), accessor.getSessionId());
@@ -105,7 +110,8 @@ public class StompAuthenticationInterceptor implements ChannelInterceptor {
     }
 
     private static void refuse(StompHeaderAccessor accessor, String reason) {
-        log.warn("Refused a STOMP frame command={} destination={} userId={}", accessor.getCommand(), accessor.getDestination(),
+        log.warn("Refused a STOMP frame command={} destination={} stompSessionId={} userId={}",
+                accessor.getCommand(), accessor.getDestination(), accessor.getSessionId(),
                 accessor.getUser() == null ? null : accessor.getUser().getName());
         throw new ForbiddenException(reason);
     }

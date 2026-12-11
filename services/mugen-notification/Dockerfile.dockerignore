@@ -5,7 +5,7 @@
 # The context is the whole repository, so this is subtractive: everything the
 # build does not need, plus everything that must never enter an image.
 
-# Never in an image. The gateway has no private key, but the pattern stays so a
+# Never in an image. This service has no private key, but the pattern stays so a
 # copy of one can never ride along by accident.
 **/keys/private.pem
 .env
