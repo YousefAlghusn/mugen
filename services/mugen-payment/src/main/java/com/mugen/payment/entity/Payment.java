@@ -15,6 +15,7 @@ import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Objects;
 import java.util.UUID;
 
 /** One payment attempt by one user: written PENDING before the provider is called, settled once. */
@@ -75,7 +76,7 @@ public class Payment {
     }
 
     public void complete(String chargeId) {
-        settle(PaymentStatus.COMPLETED, chargeId, null);
+        settle(PaymentStatus.COMPLETED, Objects.requireNonNull(chargeId), null);
     }
 
     public void decline() {
@@ -84,7 +85,7 @@ public class Payment {
 
     /** The provider charged, the record of it could not be kept, and the charge was undone. */
     public void refunded(String chargeId) {
-        settle(PaymentStatus.FAILED, chargeId, FailureReason.REFUNDED);
+        settle(PaymentStatus.FAILED, Objects.requireNonNull(chargeId), FailureReason.REFUNDED);
     }
 
     /** Settling twice would mean the saga ran twice for one payment: refuse rather than overwrite. */

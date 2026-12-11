@@ -31,6 +31,7 @@ class PaymentTest {
 
             assertThat(payment.getStatus()).isEqualTo(PaymentStatus.COMPLETED);
             assertThat(payment.getChargeId()).isEqualTo("ch_1");
+            assertThat(payment.getFailureReason()).isNull();
         }
 
         @Test
