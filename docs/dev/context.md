@@ -1105,3 +1105,12 @@ Also worth remembering: Boot 4 ships Jackson 3, which moved
   bootstrapping, so it is cheaper once the multi-service shape exists. Secrets stay
   as env passthrough — the config repo holds non-secret config only, never
   `private.pem`.
+
+### 2026-12-11 — parallel builds start without the pilot gate
+The user chose to start the other services alongside the mugen-payment pilot rather than
+after its audit. The audit still runs when payment merges; what it finds becomes a gate
+or reviewer instruction for the builders still running. Before they started:
+`UserUnfollowedEvent` on `mugen.user.unfollowed` (feed and notification keep a follow
+read model, which a missing unfollow would leave wrong forever), Elasticsearch in
+mugen-test, and settled designs in the feed, notification and search phases — the feed is
+chronological with a like count, not ranked, because `Cursor` pages on time and id.

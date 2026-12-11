@@ -694,6 +694,8 @@ application.yml files and restarting each.
       producer's string to the shared record by name, no type header
 - [ ] Publish `mugen.user.profile-updated` on a profile edit and an avatar confirm, through
   the outbox — feed and notification build their read models from it
+- [ ] Publish `mugen.user.unfollowed` (`UserUnfollowedEvent`) on an unfollow, through the
+      outbox, keyed by the followee like the follow
 - [x] UserEventPublisher (publish mugen.user.followed) — `FollowEventPublisher`, one line
       over the shared outbox
 
@@ -758,24 +760,35 @@ poller had silently never been created in this service — see context.md.
 - [ ] Maven module + dependencies (MongoDB, Redis, Kafka)
 - [ ] application.yml + application-docker.yml
 
+Settled for the builder: fan-out on write; the feed is **chronological** (`createdAt`, then
+id — what `Cursor` pages on), a like raises `likeCount` and never reorders it. Who
+follows whom is the feed's own read model, fed by `mugen.user.followed` /
+`mugen.user.unfollowed` (no HTTP to mugen-user). Videos join the feed in Phase 9, when a
+video-published event exists; nothing for them here.
+
 ### 6.2 Domain
-- [ ] FeedItem document (userId, postId, authorId, type, score, createdAt)
-- [ ] FeedRepository (cursor pagination by score/createdAt)
+- [ ] Follow read model (followerId, followeeId; unique pair) + its consumers for
+      `mugen.user.followed` / `mugen.user.unfollowed` — idempotent on redelivery
+- [ ] Author read model (userId, displayName, avatarKey) fed by `mugen.user.profile-updated`
+- [ ] FeedItem document (ownerId, postId, authorId, contentPreview, likeCount, createdAt;
+      unique ownerId+postId) + FeedRepository (cursor pagination by createdAt, id)
 
 ### 6.3 Services
-- [ ] FeedService (getFeed — cache-aside: Redis → MongoDB fallback)
-- [ ] FeedAggregatorService (combine posts + videos for a user's feed)
-- [ ] CacheInvalidationService (clear user feed cache on new post)
+- [ ] FeedService (getFeed — cache-aside: first page in Redis `feed:<userId>`, 5 min TTL →
+      MongoDB on a miss; author names from the read model)
+- [ ] CacheInvalidation — a new item in a user's feed evicts `feed:<userId>`
 
 ### 6.4 Kafka
-- [ ] PostCreatedConsumer (mugen.post.created → add to followers' feeds)
-- [ ] PostLikedConsumer (mugen.post.liked → boost post score in feed)
+- [ ] PostCreatedConsumer (mugen.post.created → a FeedItem for each follower of the author
+      and the author; idempotent on redelivery)
+- [ ] PostLikedConsumer (mugen.post.liked → likeCount + 1 on that post's items)
 
 ### 6.5 Controller
 - [ ] FeedController (GET /api/v1/feed?cursor=&limit=)
 
-### 6.6 Tests
-- [ ] FeedServiceTest (cache hit, cache miss + fallback, invalidation)
+### 6.6 Tests — written with each task above, test first; this is what must be covered
+- cache hit, cache miss, eviction on a new item; a redelivered event changes nothing
+- an unfollow stops new posts reaching that feed; pages have no gaps or repeats
 
 ---
 
@@ -784,6 +797,11 @@ poller had silently never been created in this service — see context.md.
 ### 7.1 mugen-notification setup
 - [ ] Maven module + dependencies (WebSocket/STOMP, MongoDB, Redis, Kafka)
 - [ ] application.yml + application-docker.yml
+
+Settled for the builder: the same follow read model as the feed, its own copy, fed by
+`mugen.user.followed` / `mugen.user.unfollowed`. Redis keys are prefixed `notification:`.
+The gateway already routes `/ws` (route `notification-ws`) and checks the token on the
+upgrade; the service checks it again on STOMP CONNECT.
 
 ### 7.2 WebSocket
 - [ ] WebSocketConfig (STOMP endpoint: /ws, broker: /topic /queue)
@@ -805,11 +823,13 @@ poller had silently never been created in this service — see context.md.
 - [ ] PaymentConsumer (mugen.payment.completed → push receipt)
 
 ### 7.6 Controller
-- [ ] NotificationController (GET /api/v1/notifications — inbox, mark read)
+- [ ] NotificationController (GET /api/v1/notifications — inbox, cursor-paged, newest
+      first; PATCH /api/v1/notifications/{id}/read — only the owner's)
 
-### 7.7 Tests
-- [ ] NotificationServiceTest (fan-out logic)
-- [ ] SessionRegistryTest (register, lookup, remove)
+### 7.7 Tests — written with each task above, test first; this is what must be covered
+- fan-out reaches each follower once, persisted and pushed; a redelivered event notifies once
+- a user never reads or marks another user's notification
+- the registry across register, lookup, remove — against real Redis
 
 ---
 
@@ -893,25 +913,30 @@ poller had silently never been created in this service — see context.md.
 
 ## PHASE 10 — Search Service
 
+Settled for the builder: mugen-test starts Elasticsearch when the service has
+`org.testcontainers:elasticsearch` and the Elasticsearch Java client. Users and posts
+only — `VideoProgressEvent` carries no title, so video indexing waits for Phase 9.
+Pagination is `{ items, nextCursor }` with an opaque cursor over `search_after`, never `from`.
+
 ### 10.1 mugen-search setup
 - [ ] Maven module + dependencies (Elasticsearch client, Kafka)
 - [ ] application.yml + application-docker.yml
-- [ ] Index mappings for users, posts, videos
+- [ ] Index mappings for users and posts
 
 ### 10.2 Indexing
 - [ ] SearchDocument (unified document for users/posts/videos)
 - [ ] ElasticsearchIndexer (bulk index with retry on failure)
 - [ ] PostIndexConsumer (mugen.post.created → index)
 - [ ] UserIndexConsumer (mugen.user.registered → index)
-- [ ] VideoIndexConsumer (mugen.video.progress.events status=READY → index)
+- [ ] UserProfileConsumer (mugen.user.profile-updated → update the user's displayName)
 
 ### 10.3 Search
 - [ ] SearchService (full-text query builder, multi-field, type filter)
 - [ ] SearchController (GET /api/v1/search?q=&type=&cursor=)
 
-### 10.4 Tests
-- [ ] SearchServiceTest (Testcontainers Elasticsearch)
-- [ ] ElasticsearchIndexerTest (bulk retry logic)
+### 10.4 Tests — written with each task above, test first; this is what must be covered
+- a query finds by each indexed field, filters by type, pages without gaps or repeats
+- a redelivered event indexes once; a failed bulk item is retried, not dropped silently
 
 ---
 

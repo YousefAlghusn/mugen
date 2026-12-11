@@ -9,6 +9,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
 import org.springframework.test.context.DynamicPropertyRegistrar;
 import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.elasticsearch.ElasticsearchContainer;
 import org.testcontainers.containers.MinIOContainer;
 import org.testcontainers.containers.MSSQLServerContainer;
 import org.testcontainers.containers.MongoDBContainer;
@@ -84,6 +85,25 @@ public class MugenContainers {
         @SuppressWarnings("resource")
         MongoDBContainer mongoContainer(Environment environment) {
             return new MongoDBContainer(image(environment, "mongo", "mongo:7"));
+        }
+    }
+
+    /**
+     * Keyed off the Elasticsearch Java client. Security is off, as in compose.yml: the
+     * cluster's TLS certificate and generated password are not what the suite tests.
+     */
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(value = ElasticsearchContainer.class, name = "co.elastic.clients.elasticsearch.ElasticsearchClient")
+    @ConditionalOnProperty(name = "mugen.test.containers.elasticsearch.enabled", matchIfMissing = true)
+    static class Elasticsearch {
+
+        @Bean
+        @ServiceConnection
+        @SuppressWarnings("resource")
+        ElasticsearchContainer elasticsearchContainer(Environment environment) {
+            return new ElasticsearchContainer(image(environment, "elasticsearch",
+                    "docker.elastic.co/elasticsearch/elasticsearch:8.15.0"))
+                    .withEnv("xpack.security.enabled", "false");
         }
     }
 
