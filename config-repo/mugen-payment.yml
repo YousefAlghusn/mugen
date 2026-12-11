@@ -1,0 +1,5 @@
+# mugen-payment's tunables. Its payment and idempotency settings join as they are built.
+
+logging:
+  level:
+    com.mugen.payment: DEBUG

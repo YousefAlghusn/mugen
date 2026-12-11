@@ -1,0 +1,2 @@
+# Test configuration for every tier, layered over the real application.yml. One file
+# rather than per-class properties: the integration tier caches one context.
