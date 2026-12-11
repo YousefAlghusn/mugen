@@ -30,10 +30,15 @@ A new session in its own worktree, branch `feat/<service>` from `main`, with the
 - **Done** → merge below.
 
 ## Merging a finished service
-1. Whole-branch review: `pr-review-toolkit:code-reviewer` over `main...feat/<service>`.
+1. Whole-branch review over `main...feat/<service>`, these in parallel, each fresh:
+   - `pr-review-toolkit:code-reviewer` — bugs and CLAUDE.md rules across tasks;
+   - `pr-review-toolkit:type-design-analyzer` — the service's entities, records and events;
+   - `pr-review-toolkit:comment-analyzer` — comments that no longer match the code.
    Important findings go back to the builder.
-2. `git checkout main && git merge --no-ff feat/<service>`; full `./mvnw verify` on `main`.
-3. Push `main`. Tick the phase in `tasks.md`, add a `context.md` status entry, commit, push.
+2. `archify-pr` on the branch: a diagram of what the service adds, for the user to read
+   before the merge. Output stays in `.archify/`, never committed.
+3. `git checkout main && git merge --no-ff feat/<service>`; full `./mvnw verify` on `main`.
+4. Push `main`. Tick the phase in `tasks.md`, add a `context.md` status entry, commit, push.
 
 ## Pilot rule
 Until the pilot service has been merged **and** independently audited (`test-auditor` plus
