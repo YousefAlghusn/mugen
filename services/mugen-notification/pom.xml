@@ -18,7 +18,7 @@
     <description>Turns events into notifications: an inbox in MongoDB and a live push over STOMP.</description>
 
     <dependencies>
-        <!-- ============================= Web / security ============================= -->
+        <!-- Web / security -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
@@ -31,38 +31,34 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-validation</artifactId>
         </dependency>
-        <!-- Verifies mugen-auth's tokens on HTTP, and again on STOMP CONNECT. -->
+        <!-- Verifies mugen-auth's tokens: on HTTP, and on STOMP CONNECT through the same decoder. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-oauth2-resource-server</artifactId>
         </dependency>
 
-        <!-- =============================== WebSocket ================================
+        <!-- WebSocket
              STOMP over /ws: the live half of a notification. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-websocket</artifactId>
         </dependency>
-        <dependency>
-            <groupId>org.springframework.security</groupId>
-            <artifactId>spring-security-messaging</artifactId>
-        </dependency>
 
-        <!-- ============================== Persistence ===============================
+        <!-- Persistence
              The inbox and the follow read model. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-mongodb</artifactId>
         </dependency>
 
-        <!-- ================================= Redis ==================================
+        <!-- Redis
              Which instance holds which user's sessions, so any instance can push. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-redis</artifactId>
         </dependency>
 
-        <!-- ================================= Kafka ==================================
+        <!-- Kafka
              Consumer only. Both halves, as in mugen-auth: spring-kafka is the library,
              spring-boot-kafka the auto-configuration that turns spring.kafka.* into beans. -->
         <dependency>
@@ -74,7 +70,7 @@
             <artifactId>spring-kafka</artifactId>
         </dependency>
 
-        <!-- ============================== Discovery ================================= -->
+        <!-- Discovery -->
         <dependency>
             <groupId>org.springframework.cloud</groupId>
             <artifactId>spring-cloud-starter-netflix-eureka-client</artifactId>
@@ -84,7 +80,7 @@
             <artifactId>spring-cloud-starter-config</artifactId>
         </dependency>
 
-        <!-- ============================== API docs ================================== -->
+        <!-- API docs -->
         <dependency>
             <groupId>org.springdoc</groupId>
             <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
@@ -95,7 +91,7 @@
             <version>${therapi.version}</version>
         </dependency>
 
-        <!-- ============================ Shared contracts ============================ -->
+        <!-- Shared contracts -->
         <dependency>
             <groupId>com.mugen</groupId>
             <artifactId>mugen-shared</artifactId>
@@ -105,7 +101,7 @@
             <artifactId>mugen-web</artifactId>
         </dependency>
 
-        <!-- ============================= Observability ============================== -->
+        <!-- Observability -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
@@ -127,7 +123,7 @@
             <artifactId>opentelemetry-exporter-otlp</artifactId>
         </dependency>
 
-        <!-- ================================= Test =================================== -->
+        <!-- Test -->
         <dependency>
             <groupId>com.mugen</groupId>
             <artifactId>mugen-test</artifactId>
