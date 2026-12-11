@@ -27,7 +27,7 @@ fi
 
 # 2. No test silenced: a disabled test passes the build while proving nothing.
 silenced="$(git diff "$base" -- "services/${service}" \
-  | grep -E '^\+' | grep -E '@Disabled|@Ignore|skipTests|maven\.test\.skip|skipITs' || true)"
+  | grep -E '^\+' | grep -E '@([A-Za-z_]+\.)*(Disabled[A-Za-z]*|Ignore)\b|skipTests|maven\.test\.skip|skipITs' || true)"
 if [ -n "$silenced" ]; then
   say "FAIL silenced tests:"
   say "$silenced"
