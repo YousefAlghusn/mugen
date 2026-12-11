@@ -12,20 +12,21 @@ fail=0
 
 say() { printf '%s\n' "$*"; }
 
+# Tracked changes against main, committed or not, so running the gate before committing
+# hides nothing. A new file counts once added; the builder commits before the gate.
 # 1. Scope: a builder owns its service directory and its central config file, nothing else.
-outside="$(git diff --name-only "$base" HEAD -- . \
+outside="$(git diff --name-only "$base" -- . \
   | grep -v -E "^services/${service}/|^config-repo/${service}\.yml$" || true)"
-uncommitted="$(git status --porcelain | grep -v -E " services/${service}/| config-repo/${service}\.yml$" || true)"
-if [ -n "$outside" ] || [ -n "$uncommitted" ]; then
+if [ -n "$outside" ]; then
   say "FAIL scope: files outside services/${service}/ changed:"
-  say "$outside$uncommitted"
+  say "$outside"
   fail=1
 else
   say "pass scope"
 fi
 
 # 2. No test silenced: a disabled test passes the build while proving nothing.
-silenced="$(git diff "$base" HEAD -- "services/${service}" \
+silenced="$(git diff "$base" -- "services/${service}" \
   | grep -E '^\+' | grep -E '@Disabled|@Ignore|skipTests|maven\.test\.skip|skipITs' || true)"
 if [ -n "$silenced" ]; then
   say "FAIL silenced tests:"
