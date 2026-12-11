@@ -18,7 +18,7 @@
     <description>Full-text search over users and posts: an Elasticsearch read model fed by Kafka.</description>
 
     <dependencies>
-        <!-- ============================= Web / security ============================= -->
+        <!-- Web / security -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
@@ -37,7 +37,7 @@
             <artifactId>spring-boot-starter-oauth2-resource-server</artifactId>
         </dependency>
 
-        <!-- ============================ Elasticsearch ===============================
+        <!-- Elasticsearch
              The Java client and its auto-configuration, without Spring Data: the bulk
              API and search_after are used directly, and a repository abstraction would
              only hide them. -->
@@ -46,7 +46,7 @@
             <artifactId>spring-boot-starter-elasticsearch</artifactId>
         </dependency>
 
-        <!-- ================================= Kafka ==================================
+        <!-- Kafka
              Consumes post.created, user.registered and user.profile-updated; publishes
              nothing, so no outbox. -->
         <dependency>
@@ -54,7 +54,7 @@
             <artifactId>spring-boot-starter-kafka</artifactId>
         </dependency>
 
-        <!-- ============================== Discovery ================================= -->
+        <!-- Discovery -->
         <dependency>
             <groupId>org.springframework.cloud</groupId>
             <artifactId>spring-cloud-starter-netflix-eureka-client</artifactId>
@@ -64,7 +64,7 @@
             <artifactId>spring-cloud-starter-config</artifactId>
         </dependency>
 
-        <!-- ============================== API docs ================================== -->
+        <!-- API docs -->
         <dependency>
             <groupId>org.springdoc</groupId>
             <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
@@ -75,7 +75,7 @@
             <version>${therapi.version}</version>
         </dependency>
 
-        <!-- ============================ Shared contracts ============================ -->
+        <!-- Shared contracts -->
         <dependency>
             <groupId>com.mugen</groupId>
             <artifactId>mugen-shared</artifactId>
@@ -85,7 +85,7 @@
             <artifactId>mugen-web</artifactId>
         </dependency>
 
-        <!-- ============================= Observability ============================== -->
+        <!-- Observability -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
@@ -107,7 +107,7 @@
             <artifactId>opentelemetry-exporter-otlp</artifactId>
         </dependency>
 
-        <!-- ================================= Test =================================== -->
+        <!-- Test -->
         <dependency>
             <groupId>com.mugen</groupId>
             <artifactId>mugen-test</artifactId>
