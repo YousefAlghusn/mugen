@@ -1,0 +1,5 @@
+# mugen-search's tunables. Index names and the cursor format stay in the service.
+
+logging:
+  level:
+    com.mugen.search: DEBUG

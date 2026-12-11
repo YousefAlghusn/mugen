@@ -1,0 +1,109 @@
+# Default profile = development on the HOST (IntelliJ / ./mvnw spring-boot:run)
+# talking to the dockerized infra through published ports. Every value falls back
+# to a working localhost default; the MUGEN_* overrides come from .env Section B.
+#
+# The `docker` profile (application-docker.yml) is for when this service is itself
+# containerised — it swaps localhost for Docker network hostnames.
+
+server:
+  port: ${SEARCH_SERVICE_PORT:8089}
+  shutdown: graceful
+  error:
+    include-stacktrace: never
+    include-message: never
+
+spring:
+  application:
+    name: mugen-search
+
+  config:
+    # Central configuration; `optional:` so the service starts on this file alone when
+    # config-server is down. See mugen-auth's application.yml for the full note.
+    import: "optional:configserver:${MUGEN_CONFIG_SERVER_URI:http://localhost:8888}"
+
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+
+  threads:
+    virtual:
+      enabled: true
+
+  elasticsearch:
+    uris: ${MUGEN_ELASTICSEARCH_URI:http://localhost:9200}
+    connection-timeout: 2s
+    socket-timeout: 10s
+
+  kafka:
+    bootstrap-servers: ${MUGEN_KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: mugen-search
+      # From the beginning, once: a group that starts after the first posts and
+      # registrations would otherwise never index them.
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      # Strings in, bound to mugen-shared's records by each consumer, by name rather
+      # than by a type header (see mugen-user's UserRegisteredConsumer).
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+
+  mvc:
+    problemdetails:
+      enabled: true
+
+  jackson:
+    default-property-inclusion: non_null
+    deserialization:
+      fail-on-unknown-properties: false
+
+springdoc:
+  api-docs:
+    enabled: ${MUGEN_API_DOCS_ENABLED:true}
+    path: /v3/api-docs
+  swagger-ui:
+    enabled: ${MUGEN_SWAGGER_UI_ENABLED:true}
+    path: /swagger-ui.html
+    operations-sorter: alpha
+    tags-sorter: alpha
+  paths-to-match: /api/v1/search/**, /api/v1/search
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${MUGEN_EUREKA_URI:http://localhost:8761/eureka}
+    refresh:
+      # See mugen-auth's application.yml: a refreshed Eureka client re-registers blank.
+      enable: false
+  instance:
+    prefer-ip-address: true
+
+mugen:
+  jwt:
+    public-key: ${JWT_PUBLIC_KEY_PATH:classpath:keys/public.pem}
+    issuer: https://mugen.dev/auth
+
+management:
+  server:
+    # Own port, never published in a deployment; mugen-web refuses to start otherwise.
+    port: ${SEARCH_SERVICE_MANAGEMENT_PORT:9089}
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,refresh
+  endpoint:
+    health:
+      show-details: when-authorized
+      probes:
+        enabled: true
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          endpoint: ${MUGEN_OTLP_TRACING_ENDPOINT:http://localhost:4318/v1/traces}
+  tracing:
+    sampling:
+      probability: 1.0
+
+logging:
+  pattern:
+    correlation: "[%X{traceId:-}] "
+  level:
+    com.mugen.search: DEBUG
