@@ -821,34 +821,32 @@ poller had silently never been created in this service — see context.md.
 
 ### 8.2 Database layer
 - [ ] V1__create_payments.sql
-- [ ] V2__create_outbox.sql — second implementation of the pattern; mugen-auth's
-      `V4__create_outbox_events.sql` is the reference. Postgres changes more than
-      the types: `JSONB` replaces `NVARCHAR(MAX)` + the `ISJSON` check, there is
-      no CLUSTERED/NONCLUSTERED split, and claiming rows is
-      `FOR UPDATE SKIP LOCKED` rather than `WITH (UPDLOCK, READPAST, ROWLOCK)`.
-      **With two real implementations, decide here whether the JPA entity, poller
-      and properties move to a shared `mugen-outbox` module** — the same call
-      `mugen-web` settled for the error hierarchy. Deliberately not decided off
-      one implementation.
 - [ ] Payment entity + PaymentRepository
-- [ ] OutboxEvent entity + OutboxEventRepository
+- [ ] Outbox — depend on `mugen-outbox` (entity, repository, poller and its Postgres
+      migration are shared; see how mugen-user wires it), nothing to write here
 
 ### 8.3 Services
-- [ ] IdempotencyService (check Redis cache → return stored response if duplicate)
+- [ ] IdempotencyService (check Redis cache → return stored response if duplicate) — key
+      `payment:idem:<Idempotency-Key>` (the owner prefix rule), stored response kept 24 h;
+      a second request with the same key while the first is in flight is a 409
 - [ ] PaymentService (process, with idempotency check)
-- [ ] SagaOrchestrator (compensation on failure)
-- [ ] OutboxPoller (publish mugen.payment.completed)
+- [ ] SagaOrchestrator (compensation on failure) — no real provider: `PaymentProvider` is
+      an interface with one `FakePaymentProvider` (configurable to decline). Steps:
+      PENDING → `provider.charge` → COMPLETED + outbox event, one transaction for the
+      record and the event. Declined → FAILED, nothing to undo. Charged but the record
+      fails → `provider.refund`, then FAILED: that refund is the compensation
 
 ### 8.4 Controller
 - [ ] PaymentController (POST /api/v1/payments — reads Idempotency-Key header)
 
 ### 8.5 Kafka
-- [ ] PaymentEventPublisher (via outbox poller)
+- [ ] PaymentEventPublisher — records `PaymentCompletedEvent` on `Topics.PAYMENT_COMPLETED`
+      through the outbox, in the payment's transaction
 
-### 8.6 Tests
-- [ ] IdempotencyServiceTest (duplicate request returns same response)
-- [ ] PaymentServiceTest (success, failure + compensation)
-- [ ] PaymentControllerIntegrationTest (Testcontainers Postgres)
+### 8.6 Tests — written with each task above, test first; this is what must be covered
+- duplicate Idempotency-Key returns the stored response, no second charge
+- success, decline, and charged-then-failed (refund) paths of the saga
+- the HTTP contract and the resource-server chain against real Postgres and Redis
 
 ---
 

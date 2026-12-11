@@ -22,11 +22,12 @@ The superpowers skills are the process; these project choices override their def
 | Tests added or a suite finished | the `test-auditor` agent | — |
 | Reviewing a change / acting on review | `/code-review`, the pr-review-toolkit agents, superpowers:receiving-code-review | `silent-failure-hunter` on any catch or fallback; `archify-pr` only for a material diff |
 | Explaining or auditing the architecture | archify, claude-mem:pathfinder | Output lands in `.archify/`, never committed; decisions go to `docs/dev/context.md` |
+| Building services in parallel | `/orchestrate-services` (lead), `/build-service` (one per service) | Design in `docs/superpowers/specs/2026-12-11-multi-agent-flow-design.md`; `scripts/agent-gate.sh` gates every task |
 | Task done | `/finish-task` | Commit and push unasked; replaces finishing-a-development-branch's menu |
 | Editing a skill, rule or this file | superpowers:writing-skills | Skill descriptions say *when*, never the workflow |
 
-Not used here: git worktrees (one branch per service) and subagent-driven development
-(only when the user asks for subagents). claude-mem is memory, not process: its
+Service builds run one worktree and branch per service, reviewed by subagents per task;
+other work stays on one branch without worktrees. claude-mem is memory, not process: its
 `make-plan`, `do`, `build` and work-state lists stay unused, so there is one plan, superpowers'.
 
 ## Commands

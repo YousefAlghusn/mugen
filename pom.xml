@@ -20,9 +20,9 @@
     <description>Mugen - infinite content, infinite community. Root aggregator module.</description>
 
     <!--
-        Modules are declared as they are created (see docs/dev/tasks.md). Declaring a
-        module whose pom.xml does not exist yet breaks every Maven command at the root,
-        so a service is added here in the same commit that creates it.
+        Every planned service is declared up front with an empty pom, so parallel builders
+        never edit this file (docs/superpowers/specs/2026-12-11-multi-agent-flow-design.md).
+        mugen-post joins when its in-progress work is committed.
     -->
     <modules>
         <module>shared/mugen-shared</module>
@@ -33,6 +33,12 @@
         <module>services/mugen-auth</module>
         <module>services/mugen-gateway</module>
         <module>services/mugen-user</module>
+        <module>services/mugen-feed</module>
+        <module>services/mugen-notification</module>
+        <module>services/mugen-payment</module>
+        <module>services/mugen-video</module>
+        <module>services/mugen-transcode</module>
+        <module>services/mugen-search</module>
     </modules>
 
     <properties>

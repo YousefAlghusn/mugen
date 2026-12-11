@@ -1,0 +1,50 @@
+---
+name: build-service
+description: Use when this session is a builder for one Mugen service on its own feat/<service> branch and worktree, started by the orchestrator to work through that service's phase of docs/dev/tasks.md.
+argument-hint: "<service, e.g. mugen-payment>"
+---
+
+# Build $ARGUMENTS, one reviewed task at a time
+
+Design: `docs/superpowers/specs/2026-12-11-multi-agent-flow-design.md`. You are the
+builder. Other agents review every task before you start the next, so keep each task
+small enough to review in one sitting.
+
+## You own
+`services/$ARGUMENTS/**` and `config-repo/$ARGUMENTS.yml`. Nothing else — not `shared/`,
+not the root pom, not `tasks.md`, not another service. `scripts/agent-gate.sh` fails the
+task if you touch anything outside.
+
+## Before the first task
+1. Read `CLAUDE.md`, the service's phase in `docs/dev/tasks.md`, and the `/new-service`
+   skill. `services/mugen-user` is the reference shape.
+2. `git log --oneline main..HEAD` — commits `task($ARGUMENTS): …` are tasks already done.
+
+## Each task
+1. Take the next item of the phase not yet in the commit log. A setup item and the
+   config it needs are one task; never two items in one commit.
+2. Build it with superpowers:test-driven-development under `.claude/rules/testing.md`.
+3. Commit: `task($ARGUMENTS): <the item, as written in tasks.md>`.
+4. Run `bash scripts/agent-gate.sh $ARGUMENTS`. On `GATE FAIL`, fix and rerun before review.
+5. Dispatch reviewers in parallel, each fresh, each given the service, the commit hash
+   and the task text:
+   - `service-reviewer` — always;
+   - `test-auditor` — when the commit adds or changes a test;
+   - `pr-review-toolkit:silent-failure-hunter` — when it adds a catch, fallback or retry.
+6. Act on findings with superpowers:receiving-code-review: fix every important one in a
+   follow-up commit `fix($ARGUMENTS): <what>`, then back to step 4. Minor findings are
+   fixed when cheap and noted when not.
+7. Next task only when the gate passes and every reviewer's verdict is PASS.
+
+## Stop and report — never guess past these
+- The task needs a change in `shared/` (a contract, an error code, a shared module).
+- The task leaves a real design choice open that `CLAUDE.md` and the reference do not answer.
+- One task fails the gate or review three rounds in a row.
+- Docker is down (integration tier cannot run) — report it, do not skip the tier.
+
+Report: the task, what blocks it, what you tried, what you need. Then end the turn.
+
+## When the phase is done
+Every item has its commit, the last gate passed. Push `feat/$ARGUMENTS` and report
+to the orchestrator: commits, tests added, anything a reviewer flagged as minor and left.
+You do not merge.
