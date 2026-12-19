@@ -800,8 +800,9 @@ video-published event exists; nothing for them here.
 
 Settled for the builder: the same follow read model as the feed, its own copy, fed by
 `mugen.user.followed` / `mugen.user.unfollowed`. Redis keys are prefixed `notification:`.
-The gateway already routes `/ws` (route `notification-ws`) and checks the token on the
-upgrade; the service checks it again on STOMP CONNECT.
+The gateway routes `/ws` (route `notification-ws`) but a browser cannot put a header on
+the upgrade, so the token and its revocation are checked here, on STOMP CONNECT. A socket
+never outlives its access token: the service closes it at `exp` and the client reconnects.
 
 ### 7.2 WebSocket
 - [ ] WebSocketConfig (STOMP endpoint: /ws, broker: /topic /queue)
@@ -847,14 +848,17 @@ upgrade; the service checks it again on STOMP CONNECT.
 
 ### 8.3 Services
 - [ ] IdempotencyService (check Redis cache → return stored response if duplicate) — key
-      `payment:idem:<Idempotency-Key>` (the owner prefix rule), stored response kept 24 h;
+      `payment:idem:` + the caller's id + the Idempotency-Key, so one caller's key never
+      replays another's payment; stored response kept 24 h; a reused key with a different
+      request is a 422;
       a second request with the same key while the first is in flight is a 409
 - [ ] PaymentService (process, with idempotency check)
 - [ ] SagaOrchestrator (compensation on failure) — no real provider: `PaymentProvider` is
       an interface with one `FakePaymentProvider` (configurable to decline). Steps:
       PENDING → `provider.charge` → COMPLETED + outbox event, one transaction for the
       record and the event. Declined → FAILED, nothing to undo. Charged but the record
-      fails → `provider.refund`, then FAILED: that refund is the compensation
+      fails → claim the refund (`UPDATE … SET status = 'REFUNDING' WHERE status = 'PENDING'`),
+      then `provider.refund`, then FAILED. No claim, no refund: see context.md 2026-12-19
 
 ### 8.4 Controller
 - [ ] PaymentController (POST /api/v1/payments — reads Idempotency-Key header)
