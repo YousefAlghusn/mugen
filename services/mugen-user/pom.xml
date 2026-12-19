@@ -18,7 +18,7 @@
     <description>Profiles, follows and avatars: the first plain resource server, on Postgres.</description>
 
     <dependencies>
-        <!-- ============================= Web / security ============================= -->
+        <!-- Web / security -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
@@ -37,7 +37,7 @@
             <artifactId>spring-boot-starter-oauth2-resource-server</artifactId>
         </dependency>
 
-        <!-- ============================== Persistence =============================== -->
+        <!-- Persistence -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-jpa</artifactId>
@@ -61,21 +61,21 @@
             <scope>runtime</scope>
         </dependency>
 
-        <!-- ================================= Redis ==================================
+        <!-- Redis
              Caches presigned avatar URLs (50 min for a 60 min URL, CLAUDE.md). -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-redis</artifactId>
         </dependency>
 
-        <!-- ================================= MinIO ==================================
+        <!-- MinIO
              Presigned URLs in and out, and the Redis cache of the outbound ones. -->
         <dependency>
             <groupId>com.mugen</groupId>
             <artifactId>mugen-storage</artifactId>
         </dependency>
 
-        <!-- ================================= Kafka ==================================
+        <!-- Kafka
              Consumes mugen.user.registered; publishes mugen.user.followed through the
              shared outbox, which brings spring-boot-kafka and spring-kafka with it. -->
         <dependency>
@@ -83,7 +83,7 @@
             <artifactId>mugen-outbox</artifactId>
         </dependency>
 
-        <!-- ============================== Discovery ================================= -->
+        <!-- Discovery -->
         <dependency>
             <groupId>org.springframework.cloud</groupId>
             <artifactId>spring-cloud-starter-netflix-eureka-client</artifactId>
@@ -93,7 +93,7 @@
             <artifactId>spring-cloud-starter-config</artifactId>
         </dependency>
 
-        <!-- ============================== API docs ================================== -->
+        <!-- API docs -->
         <dependency>
             <groupId>org.springdoc</groupId>
             <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
@@ -104,7 +104,7 @@
             <version>${therapi.version}</version>
         </dependency>
 
-        <!-- ============================ Shared contracts ============================ -->
+        <!-- Shared contracts -->
         <dependency>
             <groupId>com.mugen</groupId>
             <artifactId>mugen-shared</artifactId>
@@ -114,7 +114,7 @@
             <artifactId>mugen-web</artifactId>
         </dependency>
 
-        <!-- ============================= Observability ============================== -->
+        <!-- Observability -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
@@ -136,7 +136,7 @@
             <artifactId>opentelemetry-exporter-otlp</artifactId>
         </dependency>
 
-        <!-- ================================= Test =================================== -->
+        <!-- Test -->
         <dependency>
             <groupId>com.mugen</groupId>
             <artifactId>mugen-test</artifactId>

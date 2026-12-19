@@ -8,7 +8,7 @@ import java.util.UUID;
 /**
  * Topic: mugen.user.followed
  * Producer: mugen-user
- * Consumers: mugen-notification
+ * Consumers: mugen-feed, mugen-notification
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record UserFollowedEvent(

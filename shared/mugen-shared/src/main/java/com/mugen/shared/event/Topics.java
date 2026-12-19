@@ -10,11 +10,14 @@ public final class Topics {
     /** {@link UserRegisteredEvent}. Producer: auth. Consumers: user, search. */
     public static final String USER_REGISTERED = "mugen.user.registered";
 
-    /** {@link UserProfileUpdatedEvent}. Producer: user. Consumers: feed, notification. */
+    /** {@link UserProfileUpdatedEvent}. Producer: user. Consumers: feed, notification, search. */
     public static final String USER_PROFILE_UPDATED = "mugen.user.profile-updated";
 
-    /** {@link UserFollowedEvent}. Producer: user. Consumers: notification. */
+    /** {@link UserFollowedEvent}. Producer: user. Consumers: feed, notification. */
     public static final String USER_FOLLOWED = "mugen.user.followed";
+
+    /** {@link UserUnfollowedEvent}. Producer: user. Consumers: feed, notification. */
+    public static final String USER_UNFOLLOWED = "mugen.user.unfollowed";
 
     /** {@link PostCreatedEvent}. Producer: post. Consumers: feed, search, notification. */
     public static final String POST_CREATED = "mugen.post.created";

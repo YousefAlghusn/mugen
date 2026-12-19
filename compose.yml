@@ -220,7 +220,7 @@ services:
   # Elasticsearch — mugen-search
   # ==================================================================
   elasticsearch:
-    image: docker.elastic.co/elasticsearch/elasticsearch:8.15.0
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.1.5
     container_name: mugen-elasticsearch
     networks: [mugen-network]
     ports:

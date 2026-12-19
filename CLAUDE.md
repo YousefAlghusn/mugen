@@ -95,8 +95,9 @@ KRaft mode, Eureka, Config Server (`config-repo/` served by `config-server/`, im
 | Topic | Producer | Consumers |
 |---|---|---|
 | mugen.user.registered | auth | user, search |
-| mugen.user.profile-updated | user | feed, notification |
-| mugen.user.followed | user | notification |
+| mugen.user.profile-updated | user | feed, notification, search |
+| mugen.user.followed | user | feed, notification |
+| mugen.user.unfollowed | user | feed, notification |
 | mugen.post.created | post | feed, search, notification |
 | mugen.post.liked | post | notification, feed |
 | mugen.video.transcode.jobs | video | transcode |

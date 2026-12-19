@@ -18,7 +18,7 @@
     <description>Authentication: registration, login, RS256 JWT issuance, session versioning, SSO.</description>
 
     <dependencies>
-        <!-- ============================= Web / security ============================= -->
+        <!-- Web / security -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
@@ -51,7 +51,7 @@
             <artifactId>spring-boot-restclient</artifactId>
         </dependency>
 
-        <!-- ============================== Persistence =============================== -->
+        <!-- Persistence -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-jpa</artifactId>
@@ -83,13 +83,13 @@
             <scope>runtime</scope>
         </dependency>
 
-        <!-- ========================= Redis (revocation cache) ======================= -->
+        <!-- Redis (revocation cache) -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-redis</artifactId>
         </dependency>
 
-        <!-- ================================= Kafka ==================================
+        <!-- Kafka
              The same Boot 4 modularisation as spring-boot-flyway and
              spring-boot-restclient above, and it bites hardest here: spring-kafka
              gives you KafkaTemplate the class, but KafkaAutoConfiguration — the
@@ -110,7 +110,7 @@
             <artifactId>spring-kafka</artifactId>
         </dependency>
 
-        <!-- ============================== Discovery ================================= -->
+        <!-- Discovery -->
         <dependency>
             <groupId>org.springframework.cloud</groupId>
             <artifactId>spring-cloud-starter-netflix-eureka-client</artifactId>
@@ -123,7 +123,7 @@
             <artifactId>spring-cloud-starter-config</artifactId>
         </dependency>
 
-        <!-- ================================== JWT ===================================
+        <!-- JWT
              Spring Security's own JOSE support (Nimbus underneath) rather than a
              standalone JWT library. It provides JwtEncoder for signing here, and
              the same artifact gives mugen-gateway a one-line JwtDecoder — so sign
@@ -136,7 +136,7 @@
             <artifactId>spring-boot-starter-oauth2-resource-server</artifactId>
         </dependency>
 
-        <!-- ============================== API docs ==================================
+        <!-- API docs
              springdoc 3.x, the Boot 4 line — 2.x targets Boot 3 / Framework 6 and
              does not resolve here. Version comes from the BOM in the root pom.
 
@@ -160,7 +160,7 @@
             <version>${therapi.version}</version>
         </dependency>
 
-        <!-- ============================ Shared contracts ============================ -->
+        <!-- Shared contracts -->
         <dependency>
             <groupId>com.mugen</groupId>
             <artifactId>mugen-shared</artifactId>
@@ -176,7 +176,7 @@
             <artifactId>mugen-outbox</artifactId>
         </dependency>
 
-        <!-- ============================= Observability ============================== -->
+        <!-- Observability -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
@@ -208,7 +208,7 @@
             <artifactId>opentelemetry-exporter-otlp</artifactId>
         </dependency>
 
-        <!-- ================================= Test =================================== -->
+        <!-- Test -->
         <!--
             The three tiers and everything they need: JUnit, AssertJ, Mockito,
             spring-test, spring-security-test, the @WebMvcTest slice module and

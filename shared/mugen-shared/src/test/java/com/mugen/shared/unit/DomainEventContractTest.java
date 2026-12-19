@@ -5,6 +5,7 @@ import com.mugen.shared.event.PaymentCompletedEvent;
 import com.mugen.shared.event.PostCreatedEvent;
 import com.mugen.shared.event.PostLikedEvent;
 import com.mugen.shared.event.UserFollowedEvent;
+import com.mugen.shared.event.UserUnfollowedEvent;
 import com.mugen.shared.event.UserProfileUpdatedEvent;
 import com.mugen.shared.event.UserRegisteredEvent;
 import com.mugen.shared.event.VideoProgressEvent;
@@ -46,6 +47,7 @@ class DomainEventContractTest {
                 new UserRegisteredEvent(UUID.randomUUID(), UUID.randomUUID(), "kaneki", WHEN),
                 new UserProfileUpdatedEvent(UUID.randomUUID(), UUID.randomUUID(), "Kaneki", null, WHEN),
                 new UserFollowedEvent(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), WHEN),
+                new UserUnfollowedEvent(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), WHEN),
                 new PostCreatedEvent(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
                         "preview", List.of("mugen-media/a.png"), WHEN),
                 new PostLikedEvent(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), WHEN),

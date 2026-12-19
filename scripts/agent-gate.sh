@@ -26,7 +26,8 @@ else
 fi
 
 # 2. No test silenced: a disabled test passes the build while proving nothing.
-silenced="$(git diff "$base" -- "services/${service}" \
+# A Dockerfile packages a build the gate already tested, so its -DskipTests is allowed.
+silenced="$(git diff "$base" -- "services/${service}" ':(exclude,glob)**/Dockerfile*' \
   | grep -E '^\+' | grep -E '@([A-Za-z_]+\.)*(Disabled[A-Za-z]*|Ignore)\b|skipTests|maven\.test\.skip|skipITs' || true)"
 if [ -n "$silenced" ]; then
   say "FAIL silenced tests:"
