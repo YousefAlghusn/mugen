@@ -120,3 +120,7 @@ logging:
     correlation: "[%X{traceId:-}] "
   level:
     com.mugen.notification: DEBUG
+    # StompErrorHandler logs every failed frame once. This logger would log it again, at
+    # ERROR, quoting a malformed header that can be the access token. Quoted: YAML reads a
+    # bare off as false.
+    org.springframework.web.socket.messaging.StompSubProtocolHandler: "off"

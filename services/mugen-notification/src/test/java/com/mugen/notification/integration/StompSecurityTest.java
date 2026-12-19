@@ -9,32 +9,43 @@ import com.mugen.web.error.TokenInvalidException;
 import com.mugen.web.error.TokenRevokedException;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpHeaders;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageChannel;
-import org.springframework.messaging.MessageDeliveryException;
 import org.springframework.messaging.simp.stomp.StompCommand;
+import org.springframework.messaging.simp.stomp.StompDecoder;
 import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
+import org.springframework.messaging.support.ChannelInterceptor;
+import org.springframework.messaging.support.ExecutorSubscribableChannel;
 import org.springframework.messaging.support.MessageBuilder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketHandler;
-import org.springframework.web.socket.messaging.StompSubProtocolErrorHandler;
-import org.springframework.web.socket.messaging.StompSubProtocolHandler;
+import org.springframework.web.socket.WebSocketSession;
+import org.springframework.web.socket.messaging.SubProtocolHandler;
 import org.springframework.web.socket.messaging.SubProtocolWebSocketHandler;
 
+import java.nio.ByteBuffer;
 import java.security.Principal;
 import java.time.Duration;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.assertj.core.api.Assertions.catchThrowable;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
 /**
@@ -144,42 +155,81 @@ class StompSecurityTest {
                 .hasRootCauseInstanceOf(ForbiddenException.class);
     }
 
+    /** Raw text through Spring's protocol handler, so the reply is what a client reads off the socket. */
     @Nested
+    @ExtendWith(OutputCaptureExtension.class)
     class ErrorFrame {
 
         /** The client tells "refresh and reconnect" from "sign in again" by this code alone. */
         @Test
-        void aRefusedConnectTellsTheClientWhy() {
+        void tellsARefusedClientWhy() throws Exception {
             Tokens.Token token = tokens.accessToken();
             revoke(token);
-            Message<byte[]> frame = connect("Bearer " + token.value());
-            Throwable refusal = catchThrowable(() -> clientInbound.send(frame));
 
-            StompHeaderAccessor error = errorFrameFor(frame, refusal);
+            StompHeaderAccessor error = replyTo("CONNECT\nAuthorization:Bearer " + token.value() + "\n\n\0");
 
-            assertThat(error.getCommand()).isEqualTo(StompCommand.ERROR);
             assertThat(error.getFirstNativeHeader("code")).isEqualTo(ErrorCode.TOKEN_REVOKED.name());
         }
 
-        /** Whatever broke is in the log, not on the wire. */
         @Test
-        void anUnexpectedFailureIsReportedWithoutItsMessage() {
-            Message<byte[]> frame = connect(null);
-            Throwable failure = new MessageDeliveryException(frame, "boom", new IllegalStateException("internal detail"));
+        void blamesTheClientForAMalformedFrame() throws Exception {
+            StompHeaderAccessor error = replyTo("CONNECT\nno colon here\n\n\0");
 
-            StompHeaderAccessor error = errorFrameFor(frame, failure);
-
-            assertThat(error.getFirstNativeHeader("code")).isEqualTo(ErrorCode.INTERNAL_ERROR.name());
-            assertThat(error.getMessage()).doesNotContain("internal detail").doesNotContain("boom");
+            assertThat(error.getFirstNativeHeader("code")).isEqualTo(ErrorCode.MALFORMED_REQUEST.name());
         }
 
-        private StompHeaderAccessor errorFrameFor(Message<byte[]> frame, Throwable failure) {
-            StompSubProtocolErrorHandler errorHandler = ((SubProtocolWebSocketHandler) webSocketHandler).getProtocolHandlers().stream()
-                    .filter(StompSubProtocolHandler.class::isInstance)
-                    .map(handler -> ((StompSubProtocolHandler) handler).getErrorHandler())
-                    .findFirst()
-                    .orElseThrow();
-            return StompHeaderAccessor.wrap(errorHandler.handleClientMessageProcessingError(frame, failure));
+        @Test
+        void carriesTheIdOfItsLogLine(CapturedOutput output) throws Exception {
+            StompHeaderAccessor error = replyTo("CONNECT\n\n\0");
+
+            assertThat(output).contains("errorId=" + error.getFirstNativeHeader("errorId"));
+        }
+
+        /** Spring's parser quotes the header it could not read, and that header can be the token. */
+        @Test
+        void leavesATokenInAMalformedHeaderOutOfTheLog(CapturedOutput output) throws Exception {
+            String token = tokens.accessToken().value();
+
+            replyTo("CONNECT\nAuthorization Bearer " + token + "\n\n\0");
+
+            assertThat(output).doesNotContain(token);
+        }
+
+        /** Spring's wrapper prints the failed frame, headers included, so an outage would log every token. */
+        @Test
+        void leavesTheTokenOutOfTheLogWhenTheServiceFails(CapturedOutput output) throws Exception {
+            String token = tokens.accessToken().value();
+            ExecutorSubscribableChannel failing = new ExecutorSubscribableChannel();
+            failing.addInterceptor(new ChannelInterceptor() {
+                @Override
+                public Message<?> preSend(Message<?> message, MessageChannel channel) {
+                    throw new RedisConnectionFailureException("Redis is down");
+                }
+            });
+
+            replyTo("CONNECT\nAuthorization:Bearer " + token + "\n\n\0", failing);
+
+            assertThat(output).contains("Redis is down").doesNotContain(token);
+        }
+
+        private StompHeaderAccessor replyTo(String frame) throws Exception {
+            return replyTo(frame, clientInbound);
+        }
+
+        private StompHeaderAccessor replyTo(String frame, MessageChannel channel) throws Exception {
+            WebSocketSession session = mock(WebSocketSession.class);
+            when(session.getId()).thenReturn(UUID.randomUUID().toString());
+            stompProtocol().afterSessionStarted(session, channel);
+
+            stompProtocol().handleMessageFromClient(session, new TextMessage(frame), channel);
+
+            ArgumentCaptor<TextMessage> reply = ArgumentCaptor.forClass(TextMessage.class);
+            verify(session).sendMessage(reply.capture());
+            return StompHeaderAccessor.wrap(new StompDecoder().decode(ByteBuffer.wrap(reply.getValue().asBytes())).getFirst());
+        }
+
+        private SubProtocolHandler stompProtocol() {
+            return ((SubProtocolWebSocketHandler) webSocketHandler).getProtocolHandlers().getFirst();
         }
     }
 
