@@ -1114,3 +1114,18 @@ or reviewer instruction for the builders still running. Before they started:
 read model, which a missing unfollow would leave wrong forever), Elasticsearch in
 mugen-test, and settled designs in the feed, notification and search phases — the feed is
 chronological with a like count, not ranked, because `Cursor` pages on time and id.
+
+### 2026-12-19 — decisions the first parallel builds raised
+- **A refund is claimed in the database before the provider is called.** A failed commit
+  does not prove a rollback, and a plain read cannot see a commit still in flight, so the
+  saga could refund a payment that then completed. `UPDATE … SET status = 'REFUNDING' WHERE
+  status = 'PENDING'` waits on the row lock, then answers: one row, the refund is ours;
+  none, the payment completed. It also leaves a crash mid-refund visible, which a lock
+  held only for the read would not.
+- **A WebSocket never outlives its access token.** Token and revocation are checked on
+  STOMP CONNECT and the socket is closed at `exp`. A signed-out user can therefore still
+  receive their own notifications for up to 15 minutes; checking Redis on every push
+  would buy little for its cost.
+- **Known gap: nothing reconciles a payment left PENDING or REFUNDING** by a crash. A real
+  provider needs a job that asks it about those rows; the fake one has nothing to ask.
+- **Reviewers fail a task for code it does not need**, not only for code that is wrong.
