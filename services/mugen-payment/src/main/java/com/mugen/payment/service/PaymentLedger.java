@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.util.Optional;
 import java.util.UUID;
 
 /** The saga's database steps, each its own transaction, each reloading the payment by id. */
@@ -41,17 +42,17 @@ public class PaymentLedger {
         return payment;
     }
 
+    /** Empty when the refund is now ours to make, otherwise the payment as it stands. */
     @Transactional
-    public Payment refunded(UUID paymentId, String chargeId) {
-        Payment payment = find(paymentId);
-        payment.refunded(chargeId);
-        return payment;
+    public Optional<Payment> claimRefund(UUID paymentId, String chargeId) {
+        return payments.claimRefund(paymentId, chargeId) == 1 ? Optional.empty() : Optional.of(find(paymentId));
     }
 
-    /** The row as committed, for when the saga cannot trust what a failed step left in memory. */
-    @Transactional(readOnly = true)
-    public Payment current(UUID paymentId) {
-        return find(paymentId);
+    @Transactional
+    public Payment refunded(UUID paymentId) {
+        Payment payment = find(paymentId);
+        payment.refunded();
+        return payment;
     }
 
     private Payment find(UUID paymentId) {

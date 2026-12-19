@@ -12,7 +12,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** A payment leaves PENDING once, for one terminal state, and never moves again. */
+/** A payment leaves PENDING once, and nothing moves it out of a final status. */
 @UnitTest
 class PaymentTest {
 
@@ -45,15 +45,13 @@ class PaymentTest {
             assertThat(payment.getChargeId()).isNull();
         }
 
+        /** A refund is claimed first: only the claim may lead to REFUNDED. */
         @Test
-        void aRefundFailsAndKeepsTheChargeItUndid() {
+        void itCannotBeRefundedUnclaimed() {
             Payment payment = pending();
 
-            payment.refunded("ch_1");
-
-            assertThat(payment.getStatus()).isEqualTo(PaymentStatus.FAILED);
-            assertThat(payment.getFailureReason()).isEqualTo(Payment.FailureReason.REFUNDED);
-            assertThat(payment.getChargeId()).isEqualTo("ch_1");
+            assertThatThrownBy(payment::refunded).isInstanceOf(IllegalStateException.class);
+            assertThat(payment.getStatus()).isEqualTo(PaymentStatus.PENDING);
         }
     }
 
@@ -66,7 +64,7 @@ class PaymentTest {
             payment.complete("ch_1");
 
             assertThatThrownBy(payment::decline).isInstanceOf(IllegalStateException.class);
-            assertThatThrownBy(() -> payment.refunded("ch_1")).isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(payment::refunded).isInstanceOf(IllegalStateException.class);
             assertThat(payment.getStatus()).isEqualTo(PaymentStatus.COMPLETED);
         }
 

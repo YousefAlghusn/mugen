@@ -8,23 +8,30 @@ import com.mugen.payment.provider.FakePaymentProvider;
 import com.mugen.payment.provider.FakePaymentProviderProperties;
 import com.mugen.payment.repository.PaymentRepository;
 import com.mugen.payment.service.PaymentEventPublisher;
+import com.mugen.payment.service.PaymentLedger;
 import com.mugen.payment.service.SagaOrchestrator;
 import com.mugen.shared.event.Topics;
 import com.mugen.test.IntegrationTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 
 /**
- * The three paths of the saga against the real database, outbox and fake provider:
+ * The paths of the saga against the real database, outbox and fake provider:
  * what is recorded, what is announced, and what the provider is left holding.
  * <p>
  * The publisher is a spy so the compensation path can make the completing transaction
@@ -37,10 +44,13 @@ class SagaTest {
     private static final BigDecimal AMOUNT = new BigDecimal("12.50");
 
     @Autowired private SagaOrchestrator saga;
+    @Autowired private PaymentLedger paymentLedger;
     @Autowired private PaymentRepository payments;
     @Autowired private OutboxEventRepository outboxEvents;
     @Autowired private FakePaymentProvider provider;
     @Autowired private FakePaymentProviderProperties fakePaymentProviderProperties;
+    @Autowired private JdbcTemplate jdbc;
+    @Autowired private TransactionTemplate transaction;
     @MockitoSpyBean private PaymentEventPublisher events;
 
     @Test
@@ -98,6 +108,43 @@ class SagaTest {
                     assertThat(charge.refunded()).isTrue();
                 });
         assertThat(completedEventsFor(userId)).isEmpty();
+    }
+
+    /**
+     * A connection lost mid-COMMIT: the saga sees the completion fail while the database is
+     * still committing it. The test's own transaction plays that commit and holds the row;
+     * the saga must wait for it and find the payment completed, not read PENDING and refund.
+     */
+    @Test
+    void aCompletionStillCommittingIsWaitedForAndNotRefunded() throws Exception {
+        UUID userId = UUID.randomUUID();
+        CompletableFuture<Payment> charged = new CompletableFuture<>();
+        CountDownLatch commitUnderWay = new CountDownLatch(1);
+        doAnswer(invocation -> {
+            charged.complete(invocation.getArgument(0));
+            commitUnderWay.await(30, TimeUnit.SECONDS);
+            throw new IllegalStateException("simulated connection lost mid-commit");
+        }).doCallRealMethod().when(events).paymentCompleted(any());
+
+        CompletableFuture<Payment> running = CompletableFuture.supplyAsync(() -> saga.run(userId, AMOUNT, "EUR"));
+        Payment completing = charged.get(30, TimeUnit.SECONDS);
+        transaction.executeWithoutResult(status -> {
+            paymentLedger.complete(completing.getId(), completing.getChargeId());
+            payments.flush();
+            commitUnderWay.countDown();
+            await().until(this::aTransactionIsWaitingForALock);
+        });
+
+        assertThat(running.get(30, TimeUnit.SECONDS).getStatus()).isEqualTo(PaymentStatus.COMPLETED);
+        assertThat(payments.findById(completing.getId()).orElseThrow().getStatus()).isEqualTo(PaymentStatus.COMPLETED);
+        assertThat(provider.chargesFor(completing.getId()))
+                .singleElement()
+                .satisfies(charge -> assertThat(charge.refunded()).isFalse());
+        assertThat(completedEventsFor(userId)).hasSize(1);
+    }
+
+    private boolean aTransactionIsWaitingForALock() {
+        return jdbc.queryForObject("SELECT count(*) FROM pg_locks WHERE NOT granted", Integer.class) > 0;
     }
 
     /** This payer's events only: other tests' rows share the table. */

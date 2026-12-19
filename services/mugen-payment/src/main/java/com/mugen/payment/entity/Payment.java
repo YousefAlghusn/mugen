@@ -76,26 +76,27 @@ public class Payment {
     }
 
     public void complete(String chargeId) {
-        settle(PaymentStatus.COMPLETED, Objects.requireNonNull(chargeId), null);
+        move(PaymentStatus.PENDING, PaymentStatus.COMPLETED);
+        this.chargeId = Objects.requireNonNull(chargeId);
     }
 
     public void decline() {
-        settle(PaymentStatus.FAILED, null, FailureReason.DECLINED);
+        move(PaymentStatus.PENDING, PaymentStatus.FAILED);
+        this.failureReason = FailureReason.DECLINED;
     }
 
-    /** The provider charged, the record of it could not be kept, and the charge was undone. */
-    public void refunded(String chargeId) {
-        settle(PaymentStatus.FAILED, Objects.requireNonNull(chargeId), FailureReason.REFUNDED);
+    /** Ends a refund already claimed, which is what recorded the charge it undid. */
+    public void refunded() {
+        move(PaymentStatus.REFUNDING, PaymentStatus.FAILED);
+        this.failureReason = FailureReason.REFUNDED;
     }
 
-    /** Settling twice would mean the saga ran twice for one payment: refuse rather than overwrite. */
-    private void settle(PaymentStatus outcome, String chargeId, FailureReason failureReason) {
-        if (status != PaymentStatus.PENDING) {
-            throw new IllegalStateException("Payment %s is already %s".formatted(id, status));
+    /** A move from any other status would overwrite an outcome already decided. */
+    private void move(PaymentStatus from, PaymentStatus to) {
+        if (status != from) {
+            throw new IllegalStateException("Payment %s is %s, not %s".formatted(id, status, from));
         }
-        this.status = outcome;
-        this.chargeId = chargeId;
-        this.failureReason = failureReason;
+        this.status = to;
     }
 
     @PreUpdate

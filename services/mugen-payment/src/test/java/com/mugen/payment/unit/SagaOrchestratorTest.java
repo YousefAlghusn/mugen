@@ -14,6 +14,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 
 import java.math.BigDecimal;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -86,28 +87,38 @@ class SagaOrchestratorTest {
 
         @Test
         void theChargeIsRefundedAndThePaymentFails() {
-            when(paymentLedger.current(PAYMENT_ID)).thenReturn(pending());
-            when(paymentLedger.refunded(PAYMENT_ID, CHARGE_ID)).thenReturn(settled);
+            when(paymentLedger.claimRefund(PAYMENT_ID, CHARGE_ID)).thenReturn(Optional.empty());
+            when(paymentLedger.refunded(PAYMENT_ID)).thenReturn(settled);
 
             assertThat(saga.run(USER_ID, AMOUNT, "EUR")).isSameAs(settled);
             verify(paymentProvider).refund(CHARGE_ID);
         }
 
-        /** A commit can fail after the database committed: a payment that did complete is never refunded. */
+        /** A commit can fail on this side after the database committed: that payment is never refunded. */
         @Test
         void aPaymentThatCompletedDespiteTheErrorIsNotRefunded() {
             Payment completed = pending();
             completed.complete(CHARGE_ID);
-            when(paymentLedger.current(PAYMENT_ID)).thenReturn(completed);
+            when(paymentLedger.claimRefund(PAYMENT_ID, CHARGE_ID)).thenReturn(Optional.of(completed));
 
             assertThat(saga.run(USER_ID, AMOUNT, "EUR")).isSameAs(completed);
             verify(paymentProvider, never()).refund(any());
         }
 
-        /** Nobody can say whether it was recorded, so nothing is undone and money may stand. */
         @Test
-        void anUnreadableRecordRefundsNothingAndLeavesTheOutcomeUnknown() {
-            when(paymentLedger.current(PAYMENT_ID)).thenThrow(new IllegalStateException("database down"));
+        void aPaymentInAnyOtherStatusIsNotRefundedAndLeavesTheOutcomeUnknown() {
+            Payment failed = pending();
+            failed.decline();
+            when(paymentLedger.claimRefund(PAYMENT_ID, CHARGE_ID)).thenReturn(Optional.of(failed));
+
+            assertOutcomeUnknown();
+            verify(paymentProvider, never()).refund(any());
+        }
+
+        /** Nobody can say whether it completed, so nothing is undone and money may stand. */
+        @Test
+        void aRefundThatCannotBeClaimedIsNotMadeAndLeavesTheOutcomeUnknown() {
+            when(paymentLedger.claimRefund(PAYMENT_ID, CHARGE_ID)).thenThrow(new IllegalStateException("database down"));
 
             assertOutcomeUnknown();
             verify(paymentProvider, never()).refund(any());
@@ -116,22 +127,21 @@ class SagaOrchestratorTest {
         /** Charged, unrecorded and not given back: money stands. */
         @Test
         void aFailedRefundLeavesTheOutcomeUnknown() {
-            when(paymentLedger.current(PAYMENT_ID)).thenReturn(pending());
+            when(paymentLedger.claimRefund(PAYMENT_ID, CHARGE_ID)).thenReturn(Optional.empty());
             doThrow(new IllegalStateException("provider down")).when(paymentProvider).refund(CHARGE_ID);
 
             assertOutcomeUnknown();
-            verify(paymentLedger, never()).refunded(any(), any());
+            verify(paymentLedger, never()).refunded(any());
         }
 
         /** Refunded but not recorded: no money stands, so this must not claim the outcome is unknown. */
         @Test
         void aRefundThatCannotBeRecordedIsAPlainFailure() {
-            when(paymentLedger.current(PAYMENT_ID)).thenReturn(pending());
-            when(paymentLedger.refunded(PAYMENT_ID, CHARGE_ID)).thenThrow(new IllegalStateException("database down"));
+            when(paymentLedger.claimRefund(PAYMENT_ID, CHARGE_ID)).thenReturn(Optional.empty());
+            IllegalStateException databaseDown = new IllegalStateException("database down");
+            when(paymentLedger.refunded(PAYMENT_ID)).thenThrow(databaseDown);
 
-            assertThatThrownBy(() -> saga.run(USER_ID, AMOUNT, "EUR"))
-                    .isNotInstanceOf(PaymentExceptions.OutcomeUnknown.class)
-                    .isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(() -> saga.run(USER_ID, AMOUNT, "EUR")).isSameAs(databaseDown);
         }
     }
 

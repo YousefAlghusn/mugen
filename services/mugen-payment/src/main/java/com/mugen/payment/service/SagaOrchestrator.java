@@ -10,6 +10,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.util.Optional;
 import java.util.UUID;
 
 /** One payment, start to finish: PENDING, the provider, then COMPLETED with its event or FAILED. */
@@ -51,48 +52,52 @@ public class SagaOrchestrator {
             log.info("Payment completed paymentId={}", paymentId);
             return payment;
         } catch (RuntimeException recordFailed) {
-            return recoverFromFailedRecord(paymentId, chargeId, recordFailed);
+            log.warn("Payment charged but recording it failed paymentId={} chargeId={}", paymentId, chargeId, recordFailed);
+            return refundUnlessCompleted(paymentId, chargeId, recordFailed);
         }
     }
 
     /**
-     * A failed commit does not prove a rollback: the connection can drop after the
-     * database committed. So the row decides, read afresh: still PENDING is the one state
-     * in which refunding is right; unreadable means nobody can say, and nothing is undone.
+     * A failed commit does not prove a rollback, so the refund is claimed on the row first.
+     * No claim, no refund: the payment may have completed.
      */
-    private Payment recoverFromFailedRecord(UUID paymentId, String chargeId, RuntimeException recordFailed) {
-        Payment current;
+    private Payment refundUnlessCompleted(UUID paymentId, String chargeId, RuntimeException recordFailed) {
+        Optional<Payment> unclaimed;
         try {
-            current = paymentLedger.current(paymentId);
-        } catch (RuntimeException unreadable) {
-            log.error("Payment charged, record unconfirmed and unreadable paymentId={} chargeId={}",
-                    paymentId, chargeId, unreadable);
+            unclaimed = paymentLedger.claimRefund(paymentId, chargeId);
+        } catch (RuntimeException claimFailed) {
+            log.error("Refund not claimed, the charge may stand paymentId={} chargeId={}", paymentId, chargeId);
+            claimFailed.addSuppressed(recordFailed);
+            throw new PaymentExceptions.OutcomeUnknown(paymentId, claimFailed);
+        }
+        if (unclaimed.isEmpty()) {
+            return refund(paymentId, chargeId);
+        }
+
+        Payment payment = unclaimed.get();
+        if (payment.getStatus() != PaymentStatus.COMPLETED) {
+            log.error("Refund not claimed, the charge may stand paymentId={} chargeId={} status={}",
+                    paymentId, chargeId, payment.getStatus());
             throw new PaymentExceptions.OutcomeUnknown(paymentId, recordFailed);
         }
-        if (current.getStatus() == PaymentStatus.COMPLETED) {
-            log.warn("Payment completed despite a commit error paymentId={}", paymentId, recordFailed);
-            return current;
-        }
-        log.warn("Payment charged but not recorded, refunding paymentId={} chargeId={}", paymentId, chargeId, recordFailed);
-        return refund(paymentId, chargeId);
+        log.info("Payment completed despite the error paymentId={} chargeId={}", paymentId, chargeId);
+        return payment;
     }
 
-    /** The compensation: the charge stood and the record of it did not, so the charge goes. */
     private Payment refund(UUID paymentId, String chargeId) {
         try {
             paymentProvider.refund(chargeId);
         } catch (RuntimeException refundFailed) {
-            log.error("Refund failed, the charge may stand paymentId={} chargeId={}", paymentId, chargeId, refundFailed);
+            log.error("Refund failed, the charge may stand paymentId={} chargeId={}", paymentId, chargeId);
             throw new PaymentExceptions.OutcomeUnknown(paymentId, refundFailed);
         }
         try {
-            Payment payment = paymentLedger.refunded(paymentId, chargeId);
+            Payment payment = paymentLedger.refunded(paymentId);
             log.warn("Payment refunded after a failed record paymentId={} chargeId={}", paymentId, chargeId);
             return payment;
         } catch (RuntimeException recordFailed) {
-            // No money stands, so this is a plain failure; the message is for the log only.
-            throw new IllegalStateException("Payment %s: charge %s was refunded, but the refund was not recorded"
-                    .formatted(paymentId, chargeId), recordFailed);
+            log.error("Provider refund succeeded but was not recorded paymentId={} chargeId={}", paymentId, chargeId);
+            throw recordFailed;
         }
     }
 }
