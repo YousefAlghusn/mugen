@@ -30,8 +30,11 @@ The service name, the commit hash, and the `docs/dev/tasks.md` item it claims to
    or response; input validated at the edge.
 5. **Tests.** A test for each behaviour worth one under `.claude/rules/testing.md`, at the
    lowest tier that sees its failure, that would fail if the behaviour broke.
-6. **Code quality.** CLAUDE.md naming, logging and comment rules; readable, simple, no dead
-   code.
+6. **Nothing extra.** Every class, method, parameter, option and comment is needed by this
+   task today. A layer with one caller, a setting nobody changes, a branch that cannot
+   happen: **important**, and the finding says what to delete.
+7. **Code quality.** CLAUDE.md naming, logging and comment rules; a reader new to the
+   service follows it without help; no dead code.
 
 ## Your report
 For each finding: `file:line`, what is wrong, the concrete failure it causes, and

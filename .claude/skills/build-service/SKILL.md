@@ -37,8 +37,9 @@ task if you touch anything outside.
    - `pr-review-toolkit:silent-failure-hunter` — when it adds a catch, fallback or retry;
    - `pr-review-toolkit:type-design-analyzer` — when it adds an entity, document or record.
 6. Act on findings with superpowers:receiving-code-review: fix every important one in a
-   follow-up commit `fix($ARGUMENTS): <what>`, then back to step 4. Minor findings are
-   fixed when cheap and noted when not.
+   follow-up commit `fix($ARGUMENTS): <what>`, then back to step 4. Minor findings go
+   in the same commit. Leave one only when it needs a later item of the phase, and name
+   that item in the report.
 7. Next task only when the gate passes and every reviewer's verdict is PASS.
 
 ## When context runs long
