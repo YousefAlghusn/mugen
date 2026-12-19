@@ -63,7 +63,7 @@ springdoc:
     path: /swagger-ui.html
     operations-sorter: alpha
     tags-sorter: alpha
-  paths-to-match: /api/v1/search/**, /api/v1/search
+  paths-to-match: /api/v1/search/**
 
 eureka:
   client:

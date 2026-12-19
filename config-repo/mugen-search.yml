@@ -1,4 +1,4 @@
-# mugen-search's tunables. Index names and the cursor format stay in the service.
+# mugen-search's tunables.
 
 logging:
   level:
