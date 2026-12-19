@@ -1,7 +1,6 @@
 package com.mugen.payment.service;
 
 import com.mugen.payment.entity.Payment;
-import com.mugen.payment.entity.PaymentStatus;
 import com.mugen.payment.exception.PaymentExceptions;
 import com.mugen.payment.provider.ChargeResult;
 import com.mugen.payment.provider.PaymentProvider;
@@ -41,9 +40,8 @@ public class SagaOrchestrator {
     }
 
     private Payment declined(UUID paymentId) {
-        Payment payment = paymentLedger.decline(paymentId);
         log.info("Payment declined paymentId={}", paymentId);
-        return payment;
+        return paymentLedger.decline(paymentId);
     }
 
     private Payment completeOrRefund(UUID paymentId, String chargeId) {
@@ -53,7 +51,7 @@ public class SagaOrchestrator {
             return payment;
         } catch (RuntimeException recordFailed) {
             log.warn("Payment charged but recording it failed paymentId={} chargeId={}", paymentId, chargeId, recordFailed);
-            return refundUnlessCompleted(paymentId, chargeId, recordFailed);
+            return refundUnlessCompleted(paymentId, chargeId);
         }
     }
 
@@ -61,27 +59,21 @@ public class SagaOrchestrator {
      * A failed commit does not prove a rollback, so the refund is claimed on the row first.
      * No claim, no refund: the payment may have completed.
      */
-    private Payment refundUnlessCompleted(UUID paymentId, String chargeId, RuntimeException recordFailed) {
-        Optional<Payment> unclaimed;
+    private Payment refundUnlessCompleted(UUID paymentId, String chargeId) {
+        Optional<Payment> recorded;
         try {
-            unclaimed = paymentLedger.claimRefund(paymentId, chargeId);
+            recorded = paymentLedger.claimRefund(paymentId, chargeId);
         } catch (RuntimeException claimFailed) {
-            log.error("Refund not claimed, the charge may stand paymentId={} chargeId={}", paymentId, chargeId);
-            claimFailed.addSuppressed(recordFailed);
+            log.error("Refund claim failed, nothing refunded and the charge may stand paymentId={} chargeId={}",
+                    paymentId, chargeId);
             throw new PaymentExceptions.OutcomeUnknown(paymentId, claimFailed);
         }
-        if (unclaimed.isEmpty()) {
+        if (recorded.isEmpty()) {
             return refund(paymentId, chargeId);
         }
-
-        Payment payment = unclaimed.get();
-        if (payment.getStatus() != PaymentStatus.COMPLETED) {
-            log.error("Refund not claimed, the charge may stand paymentId={} chargeId={} status={}",
-                    paymentId, chargeId, payment.getStatus());
-            throw new PaymentExceptions.OutcomeUnknown(paymentId, recordFailed);
-        }
-        log.info("Payment completed despite the error paymentId={} chargeId={}", paymentId, chargeId);
-        return payment;
+        log.info("Payment was recorded after all, not refunded paymentId={} chargeId={} status={}",
+                paymentId, chargeId, recorded.get().getStatus());
+        return recorded.get();
     }
 
     private Payment refund(UUID paymentId, String chargeId) {

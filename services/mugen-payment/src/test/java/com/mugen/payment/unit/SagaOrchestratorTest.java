@@ -105,16 +105,6 @@ class SagaOrchestratorTest {
             verify(paymentProvider, never()).refund(any());
         }
 
-        @Test
-        void aPaymentInAnyOtherStatusIsNotRefundedAndLeavesTheOutcomeUnknown() {
-            Payment failed = pending();
-            failed.decline();
-            when(paymentLedger.claimRefund(PAYMENT_ID, CHARGE_ID)).thenReturn(Optional.of(failed));
-
-            assertOutcomeUnknown();
-            verify(paymentProvider, never()).refund(any());
-        }
-
         /** Nobody can say whether it completed, so nothing is undone and money may stand. */
         @Test
         void aRefundThatCannotBeClaimedIsNotMadeAndLeavesTheOutcomeUnknown() {

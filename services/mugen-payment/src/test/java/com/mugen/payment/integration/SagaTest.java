@@ -128,12 +128,17 @@ class SagaTest {
 
         CompletableFuture<Payment> running = CompletableFuture.supplyAsync(() -> saga.run(userId, AMOUNT, "EUR"));
         Payment completing = charged.get(30, TimeUnit.SECONDS);
-        transaction.executeWithoutResult(status -> {
-            paymentLedger.complete(completing.getId(), completing.getChargeId());
-            payments.flush();
+        try {
+            transaction.executeWithoutResult(status -> {
+                paymentLedger.complete(completing.getId(), completing.getChargeId());
+                payments.flush();
+                Integer thisBackend = jdbc.queryForObject("SELECT pg_backend_pid()", Integer.class);
+                commitUnderWay.countDown();
+                await().until(() -> isBlockingAnother(thisBackend));
+            });
+        } finally {
             commitUnderWay.countDown();
-            await().until(this::aTransactionIsWaitingForALock);
-        });
+        }
 
         assertThat(running.get(30, TimeUnit.SECONDS).getStatus()).isEqualTo(PaymentStatus.COMPLETED);
         assertThat(payments.findById(completing.getId()).orElseThrow().getStatus()).isEqualTo(PaymentStatus.COMPLETED);
@@ -143,8 +148,10 @@ class SagaTest {
         assertThat(completedEventsFor(userId)).hasSize(1);
     }
 
-    private boolean aTransactionIsWaitingForALock() {
-        return jdbc.queryForObject("SELECT count(*) FROM pg_locks WHERE NOT granted", Integer.class) > 0;
+    /** Only the saga can be queued behind this backend: it alone knows the row the test holds. */
+    private boolean isBlockingAnother(int backend) {
+        return jdbc.queryForObject("SELECT count(*) FROM pg_stat_activity WHERE ? = ANY(pg_blocking_pids(pid))",
+                Integer.class, backend) > 0;
     }
 
     /** This payer's events only: other tests' rows share the table. */

@@ -76,8 +76,9 @@ public class Payment {
     }
 
     public void complete(String chargeId) {
+        Objects.requireNonNull(chargeId);
         move(PaymentStatus.PENDING, PaymentStatus.COMPLETED);
-        this.chargeId = Objects.requireNonNull(chargeId);
+        this.chargeId = chargeId;
     }
 
     public void decline() {

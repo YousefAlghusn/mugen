@@ -42,8 +42,11 @@ public class PaymentLedger {
         return payment;
     }
 
-    /** Empty when the refund is now ours to make, otherwise the payment as it stands. */
-    @Transactional
+    /**
+     * Empty when the refund is now ours to make, otherwise the payment as it stands. The
+     * timeout bounds the wait for a row lock whose connection died without Postgres noticing.
+     */
+    @Transactional(timeout = 10)
     public Optional<Payment> claimRefund(UUID paymentId, String chargeId) {
         return payments.claimRefund(paymentId, chargeId) == 1 ? Optional.empty() : Optional.of(find(paymentId));
     }
