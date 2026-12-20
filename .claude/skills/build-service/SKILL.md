@@ -41,6 +41,9 @@ task if you touch anything outside.
    in the same commit. Leave one only when it needs a later item of the phase, and name
    that item in the report.
 7. Next task only when the gate passes and every reviewer's verdict is PASS.
+8. Push, then send the orchestrator's session a short report with SendMessage: task, commits,
+   tests, what review found and you fixed, next item. Go straight on to that item; end the
+   turn only when blocked (below) or when the phase is done.
 
 ## When context runs long
 Before a task, if this session's context is heavy, run `claude-mem:handoff`: it writes
