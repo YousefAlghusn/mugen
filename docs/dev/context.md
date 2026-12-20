@@ -1126,6 +1126,24 @@ chronological with a like count, not ranked, because `Cursor` pages on time and 
   STOMP CONNECT and the socket is closed at `exp`. A signed-out user can therefore still
   receive their own notifications for up to 15 minutes; checking Redis on every push
   would buy little for its cost.
-- **Known gap: nothing reconciles a payment left PENDING or REFUNDING** by a crash. A real
-  provider needs a job that asks it about those rows; the fake one has nothing to ask.
+- **Known gap: nothing reconciles a payment left PENDING or REFUNDING**, by a crash or by a
+  step that failed and logged an ERROR. A real provider needs a job that asks it about those
+  rows; the fake one has nothing to ask.
 - **Reviewers fail a task for code it does not need**, not only for code that is wrong.
+
+### 2026-12-20 — playlists come from mugen-video, segments from MinIO
+"Presigned URLs for all file serving" cannot cover HLS on its own: the signature belongs to
+one object, and a player resolves segment names against the playlist without it. Public
+buckets or a signing proxy would fix playback by giving up the private-bucket rule or by
+streaming through a service. Returning the playlist text with presigned segment URLs keeps
+both. The other Phase 9 choices are in `tasks.md` 9.0.
+
+### 2026-12-20 — search ranks by relevance, over a point in time
+Newest first would fit `Cursor` unchanged, but it buries the user @john under every later
+post that mentions john. Scores move as documents arrive, so every page of one search reads
+the same Elasticsearch point in time, and the cursor carries its id with the last sort
+values. The price is a cursor that expires; the client then searches again. This is the one
+list not paged on `(createdAt, id)`; its body is still `{ items, nextCursor }`.
+- **A mapping change needs a new index or a reindex.** mugen-search creates its index when
+  missing and leaves an existing one alone, so editing `search-index.json` changes nothing
+  that already runs.
