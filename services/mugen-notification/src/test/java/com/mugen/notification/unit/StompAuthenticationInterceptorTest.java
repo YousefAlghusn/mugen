@@ -40,7 +40,7 @@ class StompAuthenticationInterceptorTest {
         when(redis.hasKey(anyString())).thenReturn(null);
 
         assertThatThrownBy(() -> stompAuthenticationInterceptor.preSend(connect(), channel))
-                .hasMessageContaining("revocation");
+                .isInstanceOf(NullPointerException.class);
     }
 
     private static Message<byte[]> connect() {

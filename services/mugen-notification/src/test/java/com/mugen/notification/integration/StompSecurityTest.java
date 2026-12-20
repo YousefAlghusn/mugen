@@ -33,6 +33,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketHandler;
 import org.springframework.web.socket.WebSocketSession;
+import org.springframework.web.socket.messaging.StompSubProtocolHandler;
 import org.springframework.web.socket.messaging.SubProtocolHandler;
 import org.springframework.web.socket.messaging.SubProtocolWebSocketHandler;
 
@@ -50,8 +51,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 /**
  * Who may open a STOMP session, what it may listen to, and what a refused client is told.
- * Frames go into the real inbound channel, so the interceptor, the decoder and the
- * revocation lookup are the wired ones; what the socket transport adds on top is Spring's.
+ * Everything below the socket is the wired one: interceptor, decoder, revocation lookup.
  */
 @IntegrationTest
 class StompSecurityTest {
@@ -171,9 +171,16 @@ class StompSecurityTest {
             assertThat(error.getFirstNativeHeader("code")).isEqualTo(ErrorCode.TOKEN_REVOKED.name());
         }
 
-        @Test
-        void blamesTheClientForAMalformedFrame() throws Exception {
-            StompHeaderAccessor error = replyTo("CONNECT\nno colon here\n\n\0");
+        /** Each fails in a different place in Spring, with a different exception type. */
+        @ParameterizedTest
+        @ValueSource(strings = {
+                "CONNECT\nno colon here\n\n",
+                "NOT-A-COMMAND\n\n",
+                "SEND\ncontent-type:nonsense\n\n",
+                "CONNECT\nheart-beat:a,b\n\n",
+                "SUBSCRIBE\nid:before-connect\ndestination:/user/queue/notifications\n\n"})
+        void blamesTheClientForABadFrame(String frame) throws Exception {
+            StompHeaderAccessor error = replyTo(frame + "\0");
 
             assertThat(error.getFirstNativeHeader("code")).isEqualTo(ErrorCode.MALFORMED_REQUEST.name());
         }
@@ -185,14 +192,16 @@ class StompSecurityTest {
             assertThat(output).contains("errorId=" + error.getFirstNativeHeader("errorId"));
         }
 
-        /** Spring's parser quotes the header it could not read, and that header can be the token. */
-        @Test
-        void leavesATokenInAMalformedHeaderOutOfTheLog(CapturedOutput output) throws Exception {
+        /** Spring's parser quotes the line it could not read, and that line can be the token. */
+        @ParameterizedTest
+        @ValueSource(strings = {"CONNECT\nAuthorization Bearer ", "Authorization:Bearer "})
+        void keepsATokenInABadFrameFromTheLogAndTheClient(String frameUpToTheToken, CapturedOutput output) throws Exception {
             String token = tokens.accessToken().value();
 
-            replyTo("CONNECT\nAuthorization Bearer " + token + "\n\n\0");
+            StompHeaderAccessor error = replyTo(frameUpToTheToken + token + "\n\n\0");
 
             assertThat(output).doesNotContain(token);
+            assertThat(error.toNativeHeaderMap().toString()).doesNotContain(token);
         }
 
         /** Spring's wrapper prints the failed frame, headers included, so an outage would log every token. */
@@ -229,7 +238,10 @@ class StompSecurityTest {
         }
 
         private SubProtocolHandler stompProtocol() {
-            return ((SubProtocolWebSocketHandler) webSocketHandler).getProtocolHandlers().getFirst();
+            return ((SubProtocolWebSocketHandler) webSocketHandler).getProtocolHandlers().stream()
+                    .filter(StompSubProtocolHandler.class::isInstance)
+                    .findFirst()
+                    .orElseThrow();
         }
     }
 

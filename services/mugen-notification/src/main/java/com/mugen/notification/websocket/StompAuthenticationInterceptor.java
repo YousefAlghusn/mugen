@@ -70,6 +70,8 @@ public class StompAuthenticationInterceptor implements ChannelInterceptor {
             throw invalidToken();
         }
         if (isRevoked(sessionId)) {
+            log.debug("Session is revoked userId={} sessionId={} stompSessionId={}",
+                    token.getSubject(), sessionId, accessor.getSessionId());
             throw new TokenRevokedException();
         }
         log.debug("STOMP session authenticated userId={} sessionId={} stompSessionId={}",
