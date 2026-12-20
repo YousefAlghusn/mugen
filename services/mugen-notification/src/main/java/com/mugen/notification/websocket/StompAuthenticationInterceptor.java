@@ -24,7 +24,7 @@ import org.springframework.stereotype.Component;
 import java.util.Objects;
 
 /**
- * Authenticates a STOMP session on CONNECT and keeps its subscriptions to the caller's own queues.
+ * Authenticates a STOMP session on CONNECT and limits it to the caller's own notifications.
  * <p>
  * The gateway sees only the upgrade, which a browser cannot put a header on, so this is
  * the only check of the token, revocation included. {@link StompErrorHandler} logs refusals.
@@ -35,7 +35,7 @@ import java.util.Objects;
 public class StompAuthenticationInterceptor implements ChannelInterceptor {
 
     private static final String BEARER = "Bearer ";
-    private static final String OWN_QUEUES = "/user/queue/";
+    private static final String NOTIFICATIONS = "/user/queue/notifications";
 
     private final JwtDecoder jwtDecoder;
     private final JwtAuthenticationConverter jwtAuthenticationConverter;
@@ -100,9 +100,10 @@ public class StompAuthenticationInterceptor implements ChannelInterceptor {
         if (accessor.getUser() == null) {
             throw invalidToken();
         }
-        String destination = accessor.getDestination();
-        if (destination == null || !destination.startsWith(OWN_QUEUES)) {
-            throw new ForbiddenException("Subscriptions are limited to the caller's own queues.");
+        // Equal, not a prefix: the broker matches a destination as a pattern, and one with a
+        // regex in it would read every user's queue.
+        if (!NOTIFICATIONS.equals(accessor.getDestination())) {
+            throw new ForbiddenException("The only subscription is " + NOTIFICATIONS + ".");
         }
     }
 
