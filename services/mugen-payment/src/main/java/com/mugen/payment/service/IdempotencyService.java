@@ -6,7 +6,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
-import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.Optional;
@@ -55,13 +54,13 @@ public class IdempotencyService {
             throw new PaymentExceptions.IdempotencyKeyInFlight();
         }
         log.debug("Replayed the stored response userId={}", userId);
-        return Optional.of(json.treeToValue(earlier.response(), responseType));
+        return Optional.of(json.readValue(earlier.response(), responseType));
     }
 
     /** Replaces the claim with the response, for the rest of the key's lifetime. */
     public void complete(UUID userId, String key, String fingerprint, Object response) {
         redis.opsForValue().set(redisKey(userId, key),
-                write(new Entry(fingerprint, json.valueToTree(response))), idempotencyProperties.ttl());
+                write(new Entry(fingerprint, json.writeValueAsString(response))), idempotencyProperties.ttl());
     }
 
     /** Hands the key back after a failure that changed nothing, so the client can retry with it. */
@@ -81,12 +80,14 @@ public class IdempotencyService {
         return value == null ? null : json.readValue(value, Entry.class);
     }
 
-    /** What Redis holds under a key: the request's fingerprint and, once it has one, its response. */
-    record Entry(String fingerprint, JsonNode response) {
+    /**
+     * What Redis holds under a key: the request's fingerprint and, once it has one, its response.
+     * The response is JSON text, not a tree: reading a tree would turn its amounts into doubles.
+     */
+    record Entry(String fingerprint, String response) {
 
-        /** Either shape of "no response": the field left out, or written as null by a mapper that keeps nulls. */
         boolean inFlight() {
-            return response == null || response.isNull();
+            return response == null;
         }
     }
 }
