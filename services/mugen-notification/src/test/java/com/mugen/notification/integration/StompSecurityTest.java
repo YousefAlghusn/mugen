@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -38,6 +39,7 @@ import org.springframework.web.socket.messaging.SubProtocolHandler;
 import org.springframework.web.socket.messaging.SubProtocolWebSocketHandler;
 
 import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 import java.security.Principal;
 import java.time.Duration;
 import java.util.UUID;
@@ -143,12 +145,14 @@ class StompSecurityTest {
         }
     }
 
-    /** Nothing here takes messages from a client; a SEND is someone probing. */
-    @Test
-    void aClientSendIsRefused() {
-        StompHeaderAccessor accessor = StompHeaderAccessor.create(StompCommand.SEND);
+    /** Spring's parser takes any command from a client, and delivers a MESSAGE to whichever user it names. */
+    @ParameterizedTest
+    @EnumSource(mode = EnumSource.Mode.EXCLUDE,
+            names = {"CONNECT", "STOMP", "SUBSCRIBE", "UNSUBSCRIBE", "ACK", "NACK", "DISCONNECT"})
+    void anyOtherCommandFromAClientIsRefused(StompCommand command) {
+        StompHeaderAccessor accessor = StompHeaderAccessor.create(command);
         accessor.setSessionId(UUID.randomUUID().toString());
-        accessor.setDestination("/app/anything");
+        accessor.setDestination("/user/" + UUID.randomUUID() + "/queue/notifications");
         accessor.setUser(connectedUser());
 
         assertThatThrownBy(() -> clientInbound.send(MessageBuilder.createMessage(new byte[0], accessor.getMessageHeaders())))
@@ -198,10 +202,10 @@ class StompSecurityTest {
         void keepsATokenInABadFrameFromTheLogAndTheClient(String frameUpToTheToken, CapturedOutput output) throws Exception {
             String token = tokens.accessToken().value();
 
-            StompHeaderAccessor error = replyTo(frameUpToTheToken + token + "\n\n\0");
+            String reply = rawReplyTo(frameUpToTheToken + token + "\n\n\0", clientInbound);
 
             assertThat(output).doesNotContain(token);
-            assertThat(error.toNativeHeaderMap().toString()).doesNotContain(token);
+            assertThat(reply).doesNotContain(token);
         }
 
         /** Spring's wrapper prints the failed frame, headers included, so an outage would log every token. */
@@ -216,16 +220,17 @@ class StompSecurityTest {
                 }
             });
 
-            replyTo("CONNECT\nAuthorization:Bearer " + token + "\n\n\0", failing);
+            rawReplyTo("CONNECT\nAuthorization:Bearer " + token + "\n\n\0", failing);
 
             assertThat(output).contains("Redis is down").doesNotContain(token);
         }
 
         private StompHeaderAccessor replyTo(String frame) throws Exception {
-            return replyTo(frame, clientInbound);
+            byte[] reply = rawReplyTo(frame, clientInbound).getBytes(StandardCharsets.UTF_8);
+            return StompHeaderAccessor.wrap(new StompDecoder().decode(ByteBuffer.wrap(reply)).getFirst());
         }
 
-        private StompHeaderAccessor replyTo(String frame, MessageChannel channel) throws Exception {
+        private String rawReplyTo(String frame, MessageChannel channel) throws Exception {
             WebSocketSession session = mock(WebSocketSession.class);
             when(session.getId()).thenReturn(UUID.randomUUID().toString());
             stompProtocol().afterSessionStarted(session, channel);
@@ -234,7 +239,7 @@ class StompSecurityTest {
 
             ArgumentCaptor<TextMessage> reply = ArgumentCaptor.forClass(TextMessage.class);
             verify(session).sendMessage(reply.capture());
-            return StompHeaderAccessor.wrap(new StompDecoder().decode(ByteBuffer.wrap(reply.getValue().asBytes())).getFirst());
+            return reply.getValue().getPayload();
         }
 
         private SubProtocolHandler stompProtocol() {

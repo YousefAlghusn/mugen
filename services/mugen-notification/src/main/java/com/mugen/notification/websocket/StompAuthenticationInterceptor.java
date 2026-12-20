@@ -51,10 +51,11 @@ public class StompAuthenticationInterceptor implements ChannelInterceptor {
         switch (accessor.getCommand()) {
             case CONNECT, STOMP -> accessor.setUser(authenticate(accessor));
             case SUBSCRIBE -> checkSubscription(accessor);
-            case SEND -> throw new ForbiddenException("Clients do not send messages here.");
-            default -> {
-                // DISCONNECT, UNSUBSCRIBE, ACK, NACK: nothing to authorize.
+            case UNSUBSCRIBE, ACK, NACK, DISCONNECT -> {
+                // Nothing to authorize.
             }
+            // MESSAGE as well as SEND: Spring would deliver either to the user it names.
+            default -> throw new ForbiddenException("Clients do not send messages here.");
         }
         return message;
     }

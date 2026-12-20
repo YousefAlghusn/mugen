@@ -27,7 +27,7 @@ public class StompErrorHandler extends StompSubProtocolErrorHandler {
         // Spring's frame echoes the client's receipt; its message is the raw exception's, replaced below.
         Message<byte[]> errorFrame = super.handleClientMessageProcessingError(clientMessage, ex);
 
-        // The channel wraps whatever our code throws, so anything bare is Spring rejecting the frame itself.
+        // The channel wraps whatever our code throws, so a bare exception means Spring could not take the frame.
         if (ex instanceof MessagingException) {
             // The cause only: the wrapper prints the frame it carries, Authorization header included.
             describeProcessingFailure(errorFrame, errorId, StompHeaderAccessor.wrap(clientMessage), ex.getCause());
