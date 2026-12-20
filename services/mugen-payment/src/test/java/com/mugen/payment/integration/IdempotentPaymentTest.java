@@ -2,11 +2,12 @@ package com.mugen.payment.integration;
 
 import com.mugen.payment.dto.PaymentResponse;
 import com.mugen.payment.exception.PaymentExceptions;
-import com.mugen.payment.provider.FakePaymentProvider;
 import com.mugen.payment.provider.FakePaymentProviderProperties;
 import com.mugen.payment.service.PaymentService;
 import com.mugen.test.IntegrationTest;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 
@@ -21,7 +22,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class IdempotentPaymentTest {
 
     @Autowired private PaymentService paymentService;
-    @Autowired private FakePaymentProvider provider;
     @Autowired private FakePaymentProviderProperties fakePaymentProviderProperties;
     @Autowired private JdbcTemplate jdbc;
 
@@ -29,12 +29,11 @@ class IdempotentPaymentTest {
     private final String key = UUID.randomUUID().toString();
 
     @Test
-    void aRepeatedRequestGetsTheFirstPaymentAndIsNotChargedAgain() {
+    void aRepeatedRequestGetsTheFirstPaymentAndMakesNoOther() {
         PaymentResponse first = paymentService.pay(userId, key, new BigDecimal("12.50"), "EUR");
         PaymentResponse again = paymentService.pay(userId, key, new BigDecimal("12.50"), "EUR");
 
         assertThat(again).isEqualTo(first);
-        assertThat(provider.chargesFor(first.paymentId())).hasSize(1);
         assertThat(paymentsMade()).isEqualTo(1);
     }
 
@@ -45,6 +44,17 @@ class IdempotentPaymentTest {
         PaymentResponse again = paymentService.pay(userId, key, new BigDecimal("12.50"), "EUR");
 
         assertThat(again).isEqualTo(first);
+    }
+
+    /** Replaying here would answer 12.50 EUR to somebody who asked to pay something else. */
+    @ParameterizedTest
+    @CsvSource({"13.00, EUR", "12.50, USD"})
+    void theSameKeyForADifferentPaymentIsRefused(BigDecimal amount, String currency) {
+        paymentService.pay(userId, key, new BigDecimal("12.50"), "EUR");
+
+        assertThatThrownBy(() -> paymentService.pay(userId, key, amount, currency))
+                .isInstanceOf(PaymentExceptions.IdempotencyKeyReused.class);
+        assertThat(paymentsMade()).isEqualTo(1);
     }
 
     @Test

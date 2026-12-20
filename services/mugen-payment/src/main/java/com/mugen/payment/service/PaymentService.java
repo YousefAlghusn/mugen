@@ -53,6 +53,7 @@ public class PaymentService {
         try {
             idempotencyService.release(userId, idempotencyKey);
         } catch (RuntimeException releaseFailed) {
+            log.warn("Idempotency key not handed back, it stays claimed userId={}", userId);
             failure.addSuppressed(releaseFailed);
         }
     }
