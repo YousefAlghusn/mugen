@@ -1126,8 +1126,9 @@ chronological with a like count, not ranked, because `Cursor` pages on time and 
   STOMP CONNECT and the socket is closed at `exp`. A signed-out user can therefore still
   receive their own notifications for up to 15 minutes; checking Redis on every push
   would buy little for its cost.
-- **Known gap: nothing reconciles a payment left PENDING or REFUNDING** by a crash. A real
-  provider needs a job that asks it about those rows; the fake one has nothing to ask.
+- **Known gap: nothing reconciles a payment left PENDING or REFUNDING**, by a crash or by a
+  step that failed and logged an ERROR. A real provider needs a job that asks it about those
+  rows; the fake one has nothing to ask.
 - **Reviewers fail a task for code it does not need**, not only for code that is wrong.
 
 ### 2026-12-20 — playlists come from mugen-video, segments from MinIO
