@@ -146,7 +146,8 @@ class StompSecurityTest {
                 "/topic/anything",
                 "/user/topic/anything",
                 "/user/queue/**",
-                "/user/queue/{x:.*)|(.*}"})
+                "/user/queue/{x:.*)|(.*}",
+                "/user/queue/notifications{x:.*)|(.*}"})
         void toAnythingElseIsRefused(String destination) {
             assertThatThrownBy(() -> clientInbound.send(subscribe(destination, connectedUser())))
                     .hasRootCauseInstanceOf(ForbiddenException.class);
@@ -154,18 +155,18 @@ class StompSecurityTest {
     }
 
     /** The assertion is that send does not throw: refusing one of these closes a healthy client's socket. */
-@ParameterizedTest
-@EnumSource(names = {"UNSUBSCRIBE", "ACK", "NACK", "DISCONNECT"})
-void theRestOfAClientsSessionIsAllowed(StompCommand command) {
-    StompHeaderAccessor accessor = StompHeaderAccessor.create(command);
-    accessor.setSessionId(UUID.randomUUID().toString());
-    accessor.setSubscriptionId("sub-0");
-    accessor.setUser(connectedUser());
+    @ParameterizedTest
+    @EnumSource(names = {"UNSUBSCRIBE", "ACK", "NACK", "DISCONNECT"})
+    void theRestOfAClientsSessionIsAllowed(StompCommand command) {
+        StompHeaderAccessor accessor = StompHeaderAccessor.create(command);
+        accessor.setSessionId(UUID.randomUUID().toString());
+        accessor.setSubscriptionId("sub-0");
+        accessor.setUser(connectedUser());
 
-    clientInbound.send(MessageBuilder.createMessage(new byte[0], accessor.getMessageHeaders()));
-}
+        clientInbound.send(MessageBuilder.createMessage(new byte[0], accessor.getMessageHeaders()));
+    }
 
-/** Spring's parser takes any command from a client, and delivers a MESSAGE to whichever user it names. */
+    /** Spring's parser takes any command from a client, and delivers a MESSAGE to whichever user it names. */
     @ParameterizedTest
     @EnumSource(mode = EnumSource.Mode.EXCLUDE,
             names = {"CONNECT", "STOMP", "SUBSCRIBE", "UNSUBSCRIBE", "ACK", "NACK", "DISCONNECT"})
