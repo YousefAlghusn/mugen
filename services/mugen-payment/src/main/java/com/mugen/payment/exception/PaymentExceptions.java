@@ -42,6 +42,16 @@ public final class PaymentExceptions {
         }
     }
 
+    @ApiError(code = ErrorCode.PAYMENT_FAILED,
+            description = "The payment was declined, or it could not be recorded and the charge was given back. "
+                    + "No money was taken. The same Idempotency-Key keeps returning this answer; to try again, "
+                    + "send a new one.")
+    public static class PaymentFailed extends BusinessRuleException {
+        public PaymentFailed(UUID paymentId) {
+            super("Payment %s did not go through. No money was taken.".formatted(paymentId));
+        }
+    }
+
     @ApiError(code = ErrorCode.BUSINESS_RULE_VIOLATION,
             description = "This Idempotency-Key was already used for a different payment. A key names one "
                     + "request; send a new key for a new payment.")
