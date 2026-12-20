@@ -1129,3 +1129,10 @@ chronological with a like count, not ranked, because `Cursor` pages on time and 
 - **Known gap: nothing reconciles a payment left PENDING or REFUNDING** by a crash. A real
   provider needs a job that asks it about those rows; the fake one has nothing to ask.
 - **Reviewers fail a task for code it does not need**, not only for code that is wrong.
+
+### 2026-12-20 — playlists come from mugen-video, segments from MinIO
+"Presigned URLs for all file serving" cannot cover HLS on its own: the signature belongs to
+one object, and a player resolves segment names against the playlist without it. Public
+buckets or a signing proxy would fix playback by giving up the private-bucket rule or by
+streaming through a service. Returning the playlist text with presigned segment URLs keeps
+both. The other Phase 9 choices are in `tasks.md` 9.0.
