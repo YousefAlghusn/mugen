@@ -1,0 +1,13 @@
+{
+  "mappings": {
+    "dynamic": "strict",
+    "properties": {
+      "id": { "type": "keyword" },
+      "type": { "type": "keyword" },
+      "createdAt": { "type": "date" },
+      "username": { "type": "text" },
+      "displayName": { "type": "text" },
+      "content": { "type": "text" }
+    }
+  }
+}
