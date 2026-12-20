@@ -876,42 +876,61 @@ never outlives its access token: the service closes it at `exp` and the client r
 
 ## PHASE 9 — Video Service + Transcode Worker
 
+### 9.0 On `main` before either builder starts
+- [ ] `VideoPublishedEvent` (eventId, videoId, uploaderId, title, occurredAt) on
+      `mugen.video.published` — producer video, consumers feed and search.
+      `VideoProgressEvent` carries no title, so neither could show a video without it
+- [ ] mugen-storage: multipart upload (video), file download and upload (transcode) —
+      `ObjectStorage` owns the one MinIO client; a service never builds a second
+
+Settled for the builders:
+- **Playback.** A presigned URL signs one object, and a playlist names its segments by
+  relative path, so behind a presigned playlist every segment is a 403. mugen-video
+  returns the playlists itself, each segment in them a presigned URL; the video bytes
+  still never pass through a service.
+- **The transcode job.** The `videos` document is its own outbox: completing an upload
+  sets QUEUED and "job not yet published" in one write, and a poller publishes and marks
+  it. One document is atomic without a Mongo transaction, which would need a replica set.
+- **`mugen.video.published`** needs no outbox: it is sent while handling the READY progress
+  event, and a crash in between means that event is delivered and handled again.
+
 ### 9.1 mugen-video setup
 - [ ] Maven module + dependencies (MongoDB, MinIO SDK, Kafka)
 - [ ] application.yml + application-docker.yml
 
 ### 9.2 Domain
-- [ ] Video document (id, uploaderId, title, status, uploadId, hlsKey, duration, createdAt)
+- [ ] Video document (id, uploaderId, title, status, uploadId, hlsKey, createdAt)
 - [ ] VideoStatus enum (UPLOADING → QUEUED → PROCESSING → READY / FAILED)
 - [ ] VideoRepository
 
 ### 9.3 Services
 - [ ] VideoUploadService (initiate multipart, get part URL, complete multipart)
 - [ ] VideoQueryService (getById, getByUploader — cursor pagination)
-- [ ] MinioService (CreateMultipart, PresignedPartUrl, CompleteMultipart, PresignedGet)
 
 ### 9.4 Controllers
 - [ ] VideoUploadController (/upload/initiate, /upload/{id}/part/{n}/url, /upload/{id}/complete)
-- [ ] VideoStreamController (/videos/{id}/stream — returns presigned HLS master URL)
+- [ ] VideoStreamController (/videos/{id}/stream — the master playlist; one playlist per
+      quality under it, with presigned segment URLs)
 - [ ] VideoMetadataController (/videos/{id}, /videos/{id}/status)
 
 ### 9.5 Kafka
 - [ ] TranscodeJobProducer (publish mugen.video.transcode.jobs after complete)
-- [ ] ProgressEventConsumer (mugen.video.progress.events → update Video status in DB)
+- [ ] ProgressEventConsumer (mugen.video.progress.events → update Video status in DB; on
+      READY publish `mugen.video.published`; a late or repeated event never moves it back)
 
 ### 9.6 mugen-transcode worker setup
 - [ ] Maven module + dependencies (MinIO SDK, Kafka, FFmpeg via ProcessBuilder)
 - [ ] FfmpegConfig (binary path, quality presets: 360p/720p/1080p)
 - [ ] FfmpegService (run FFmpeg per quality, produce .ts segments + .m3u8)
 - [ ] HlsPackagingService (build master playlist referencing all quality levels)
-- [ ] MinioService (download raw, upload HLS segments + playlists)
 - [ ] TranscodeJobConsumer (@KafkaListener mugen.video.transcode.jobs)
 - [ ] ProgressEventProducer (publish progress 0→25→50→75→100%)
 
-### 9.7 Tests
-- [ ] VideoUploadServiceTest (initiate, part URL, complete)
-- [ ] FfmpegServiceTest (mock ProcessBuilder)
-- [ ] TranscodeJobConsumerTest (Testcontainers Kafka + MinIO)
+### 9.7 Tests — written with each task above, test first; this is what must be covered
+- a multipart upload completes against real MinIO; only its uploader can continue it
+- every URL in a returned playlist fetches its segment from the private bucket
+- a job is published once its upload completes, even if the first publish fails
+- a failed FFmpeg run ends in FAILED, never in a job that retries for ever
 
 ---
 
@@ -921,6 +940,8 @@ Settled for the builder: mugen-test starts Elasticsearch when the service has
 `org.testcontainers:elasticsearch` and the Elasticsearch Java client. Users and posts
 only — `VideoProgressEvent` carries no title, so video indexing waits for Phase 9.
 Pagination is `{ items, nextCursor }` with an opaque cursor over `search_after`, never `from`.
+Results rank by relevance, and the pages of one search read one point in time: see
+context.md 2026-12-20.
 
 ### 10.1 mugen-search setup
 - [ ] Maven module + dependencies (Elasticsearch client, Kafka)
@@ -939,7 +960,9 @@ Pagination is `{ items, nextCursor }` with an opaque cursor over `search_after`,
 - [ ] SearchController (GET /api/v1/search?q=&type=&cursor=)
 
 ### 10.4 Tests — written with each task above, test first; this is what must be covered
-- a query finds by each indexed field, filters by type, pages without gaps or repeats
+- a query finds by each indexed field and filters by type; a user whose username is the
+  query comes before newer posts that mention it
+- pages have no gaps or repeats while documents are being indexed; an expired cursor is a 422
 - a redelivered event indexes once; a failed bulk item is retried, not dropped silently
 
 ---
