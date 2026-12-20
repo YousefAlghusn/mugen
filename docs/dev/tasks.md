@@ -940,6 +940,8 @@ Settled for the builder: mugen-test starts Elasticsearch when the service has
 `org.testcontainers:elasticsearch` and the Elasticsearch Java client. Users and posts
 only — `VideoProgressEvent` carries no title, so video indexing waits for Phase 9.
 Pagination is `{ items, nextCursor }` with an opaque cursor over `search_after`, never `from`.
+Results rank by relevance, and the pages of one search read one point in time: see
+context.md 2026-12-20.
 
 ### 10.1 mugen-search setup
 - [ ] Maven module + dependencies (Elasticsearch client, Kafka)
@@ -958,7 +960,9 @@ Pagination is `{ items, nextCursor }` with an opaque cursor over `search_after`,
 - [ ] SearchController (GET /api/v1/search?q=&type=&cursor=)
 
 ### 10.4 Tests — written with each task above, test first; this is what must be covered
-- a query finds by each indexed field, filters by type, pages without gaps or repeats
+- a query finds by each indexed field and filters by type; a user whose username is the
+  query comes before newer posts that mention it
+- pages have no gaps or repeats while documents are being indexed; an expired cursor is a 422
 - a redelivered event indexes once; a failed bulk item is retried, not dropped silently
 
 ---

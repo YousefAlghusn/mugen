@@ -1136,3 +1136,13 @@ one object, and a player resolves segment names against the playlist without it.
 buckets or a signing proxy would fix playback by giving up the private-bucket rule or by
 streaming through a service. Returning the playlist text with presigned segment URLs keeps
 both. The other Phase 9 choices are in `tasks.md` 9.0.
+
+### 2026-12-20 — search ranks by relevance, over a point in time
+Newest first would fit `Cursor` unchanged, but it buries the user @john under every later
+post that mentions john. Scores move as documents arrive, so every page of one search reads
+the same Elasticsearch point in time, and the cursor carries its id with the last sort
+values. The price is a cursor that expires; the client then searches again. This is the one
+list not paged on `(createdAt, id)`; its body is still `{ items, nextCursor }`.
+- **A mapping change needs a new index or a reindex.** mugen-search creates its index when
+  missing and leaves an existing one alone, so editing `search-index.json` changes nothing
+  that already runs.
