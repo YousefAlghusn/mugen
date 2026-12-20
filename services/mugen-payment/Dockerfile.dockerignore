@@ -1,16 +1,22 @@
 # BuildKit reads this file instead of a .dockerignore at the context root, so the
 # service owns its exclusions while the context is the whole repository.
 
+# Sibling services: only their poms, which the parent pom names as modules. First,
+# because the last match wins: below the exclusions it would bring target/ and keys back.
+eureka-server/
+services/*
+!services/*/pom.xml
+!services/mugen-payment/
+
 # Never in an image: a service that only verifies tokens has no private key to ship.
 **/keys/private.pem
-.env
-.env.*
-http/http-client.private.env.json
+**/.env
+**/.env.*
 
 **/target/
 docker-data/
 .logs/
-*.log
+**/*.log
 
 .git/
 .gitignore
@@ -18,7 +24,7 @@ docker-data/
 .idea/
 .vscode/
 .claude/
-*.iml
+**/*.iml
 docs/
 http/
 sd/
@@ -27,9 +33,3 @@ compose.yml
 **/Dockerfile
 **/Dockerfile.dockerignore
 **/.dockerignore
-
-# Sibling services: only their poms, which the parent pom names as modules.
-eureka-server/
-services/*
-!services/*/pom.xml
-!services/mugen-payment/
