@@ -5,10 +5,22 @@
 # The context is the whole repository, so this is subtractive: everything the
 # build does not need, plus everything that must never enter an image.
 
+# The last matching line wins, so what the build needs is re-included first and every
+# exclusion below still applies to it: the other way round, the key below gets in.
+
+# Other modules. mugen-auth needs the parent pom and shared/, and nothing else —
+# except every sibling's pom.xml, because the parent pom lists them all as
+# modules and Maven refuses to read a reactor with a module directory missing,
+# -pl or not. A pom alone is enough for it to be "present".
+eureka-server/
+services/*
+!services/*/pom.xml
+!services/mugen-auth/
+
 # Never in an image: the signing key is mounted at runtime.
 **/keys/private.pem
-.env
-.env.*
+**/.env
+**/.env.*
 !.env.example
 http/http-client.private.env.json
 
@@ -34,12 +46,3 @@ compose.yml
 **/Dockerfile
 **/Dockerfile.dockerignore
 **/.dockerignore
-
-# Other modules. mugen-auth needs the parent pom and shared/, and nothing else —
-# except every sibling's pom.xml, because the parent pom lists them all as
-# modules and Maven refuses to read a reactor with a module directory missing,
-# -pl or not. A pom alone is enough for it to be "present".
-eureka-server/
-services/*
-!services/*/pom.xml
-!services/mugen-auth/
